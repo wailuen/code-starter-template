@@ -24,7 +24,7 @@ Full rationale: `.claude/rules/worktree-isolation.md` Rule 7.
 
 Durable session worktrees and transient agent-wave worktrees both live outside the repo:
 this harness does not use Claude Code's `isolation: "worktree"` (for agent waves) or
-`EnterWorktree({name})` (for a session), both of which place the worktree under `.claude/worktrees/`
+`EnterWorktree({name})` (for a session), both of which place the worktree under `.claude/worktrees/` by default
 (`.claude/rules/worktree-isolation.md` Rules 1 and 7). They differ in LIFECYCLE, not
 placement. Use `/worktree` for a **human/session** worktree you root into and keep across tasks;
 for a wave, the orchestrator makes a transient per-shard sibling with `git worktree add` directly,
@@ -74,7 +74,7 @@ git worktree list | grep -F "$wt_path"                          # verify it regi
 
 ### 3. Root the SESSION at the worktree
 
-- **Claude Code, first entry from the launch directory:** `EnterWorktree({path: "<wt_path>"})` re-roots THIS session into the sibling (verified: a sibling `path` on first entry from the launch dir is accepted). Do **NOT** use `EnterWorktree({name})` — it creates under `.claude/worktrees/` (the nesting trap), and Claude Code asks for approval before a later `{path}` switch (code.claude.com/docs/en/worktrees).
+- **Claude Code, first entry from the launch directory:** `EnterWorktree({path: "<wt_path>"})` re-roots THIS session into the sibling (verified: a sibling `path` on first entry from the launch dir is accepted). Do **NOT** use `EnterWorktree({name})` — it creates under `.claude/worktrees/` (the nesting trap). Entering a path outside `.claude/worktrees/`, such as this sibling, asks for your approval first (code.claude.com/docs/en/worktrees).
 - **Any CLI / most robust:** tell the user to launch a fresh session with the worktree as cwd (`cd "<wt_path>" && <cli>`). No first-entry caveat; works on Codex/Gemini (which have no `EnterWorktree`).
 
 ### 4. The PR-to-main loop (every task)

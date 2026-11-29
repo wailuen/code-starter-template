@@ -11,7 +11,7 @@ paths:
 
 # Worktree Isolation Rules
 
-Parallel agents run in their own git worktree so compile/test jobs do not fight over the same dependency directory (`node_modules/`, `.venv/`, `target/`) or build output. The orchestrator creates the worktree as a sibling outside the repo (Rule 7 placement) and hands it to the agent by absolute path; this harness does not use Claude Code's `isolation: "worktree"` option (Rule 1), which is still supported but places the worktree under the repo's own `.claude/`. The isolation is only real if the agent actually edits files inside its assigned worktree path.
+Parallel agents run in their own git worktree so compile/test jobs do not fight over the same dependency directory (`node_modules/`, `.venv/`, `target/`) or build output. The orchestrator creates the worktree as a sibling outside the repo (Rule 7 placement) and hands it to the agent by absolute path; this harness does not use Claude Code's `isolation: "worktree"` option (Rule 1), which is still supported but by default places the worktree under the repo's own `.claude/`. The isolation is only real if the agent actually edits files inside its assigned worktree path.
 
 ## MUST Rules
 
@@ -51,7 +51,7 @@ Agent(prompt=f'STEP 0: git -C "{wt}" rev-parse --show-toplevel')
 
 Naming the directory in the prompt is not enough, an un-asserted `cd` is an assumption, and comparing the toplevel to the string you passed refuses spuriously on any symlinked prefix.
 
-**Why:** That option is what would set the agent's working directory, and prompt text is not a guarantee, so part (b) replaces that guarantee rather than supplementing it — without it the rule trades a bounded quota cost for unbounded silent work loss to the main checkout. Any future edit to an assertion here must state which inputs make it fail and which make it pass, because both a form that could never fail and one that could never pass on a symlinked path have occurred.
+**Why:** That option is what would set the agent's working directory, and prompt text is not a guarantee, so part (b) replaces that guarantee rather than supplementing it — without it the rule trades the bounded cost of a checkout under `.claude/` for unbounded silent work loss to the main checkout. Any future edit to an assertion here must state which inputs make it fail and which make it pass, because both a form that could never fail and one that could never pass on a symlinked path have occurred.
 
 ### 2. Specialist Agents Self-Verify Cwd At Start
 
@@ -196,7 +196,7 @@ cd "{worktree}" || exit 1
 [ "$(git rev-parse --show-toplevel)" = "$(pwd -P)" ] || exit 1
 [ "$(git rev-parse --abbrev-ref HEAD)" = "{branch}" ] || exit 1""")
 
-# DO NOT — omit -b (or pass the `isolation` option) and inherit a worktree-agent-<hash> default
+# DO NOT — omit -b (or pass the `isolation` option) and get a branch name the plan never named
 Agent(isolation="worktree", prompt="Implement the invite-email flow")
 ```
 
