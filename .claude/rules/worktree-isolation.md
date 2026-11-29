@@ -19,7 +19,7 @@ Parallel agents run in their own git worktree so compile/test jobs do not fight 
 
 This rule has two parts, and both are required: part (b) replaces the working-directory guarantee that option would provide.
 
-**(a) Placement + naming.** The orchestrator creates the agent's worktree itself as a sibling outside the repo (Rule 7 placement; `/worktree` or a hand-rolled `git worktree add`), then dispatches without Claude Code's isolation option, naming that absolute path in the prompt. Do not pass `isolation: "worktree"` or use `EnterWorktree({name})`: both place the worktree at `<repo>/.claude/worktrees/agent-<id>`, nested under the repo's own `.claude/`.
+**(a) Placement + naming.** The orchestrator creates the agent's worktree itself as a sibling outside the repo (Rule 7 placement; `/worktree` or a hand-rolled `git worktree add`), then dispatches without Claude Code's isolation option, naming that absolute path in the prompt. Do not pass `isolation: "worktree"` or use `EnterWorktree({name})`: both place the worktree under `<repo>/.claude/worktrees/`, nested under the repo's own `.claude/`.
 
 **(b) First-step assertion.** The dispatch prompt must require the agent's first action to be `cd <worktree>` followed by the assertion below, and must tell the agent to stop if the assertion fails — a check that only reports does not prevent writes to the main checkout. A dispatch that names the path without requiring the assertion is not isolated. The assertion compares resolved paths (`pwd -P`, not the passed string) and rejects the main checkout:
 
@@ -34,7 +34,7 @@ main=$(cd "$(dirname "$(git rev-parse --path-format=absolute --git-common-dir)")
 Two forms do not work as the assertion: `git -C <worktree> …` (never establishes cwd — it leaves the agent in the main checkout) and a bare first `git rev-parse --show-toplevel` (resolves to the main checkout on every dispatch, so it always refuses). Only `cd` first, then assert, is both runnable and meaningful. Pairs with Rule 2a: step 0 sets the floor; each later location-dependent invocation re-asserts.
 
 ```python
-# DO — pre-made SIBLING, no isolation flag, STEP-0 assertion MANDATED in the prompt
+# DO — pre-made SIBLING, no `isolation` option, STEP-0 assertion MANDATED in the prompt
 wt = "/Users/me/repos/.myrepo-wt/shard-abc"      # sibling of the repo, NEVER under it
 Agent(prompt=f"""Working directory: {wt}
 First, run the check above exactly as written and compare the resolved paths; if they
@@ -42,7 +42,7 @@ do not match, stop and report — do not fall back to the main checkout.
 Write only inside {wt}; never write to an absolute path rooted anywhere else.
 """)
 
-# DO NOT — the `isolation` option (lands at <repo>/.claude/worktrees/agent-<id>); a sibling path
+# DO NOT — the `isolation` option (lands under <repo>/.claude/worktrees/); a sibling path
 # named with NO assertion mandated; or `git -C` / a bare first rev-parse AS the assertion
 Agent(isolation="worktree", prompt="Implement feature X — use backend-specialist patterns.")
 Agent(prompt=f"Working directory: {wt}\nImplement feature X.")

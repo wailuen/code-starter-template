@@ -32,7 +32,7 @@ dispatches with the absolute path pinned AND a mandated STEP-0 cwd assertion, an
 at the wave's terminal-lane transition (`.claude/rules/worktree-isolation.md` Rule 8). A session
 that roots into its worktree (this command, step 3) gets the cwd guarantee from the launch/
 re-root itself, so it needs no such assertion — a DISPATCHED agent does, because nothing sets
-its cwd once the flag is gone.
+its cwd when the `isolation` option is not used.
 
 ## Arguments
 
