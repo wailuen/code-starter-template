@@ -103,11 +103,12 @@ to CommonJS so a project-level `"type": "module"` cannot change how Node loads t
 The harness deliberately ships without the following; a project that needs one adds it and
 records it in `guides/project-profile.md` § Mechanical checks:
 
-- **Hooks.** No `.claude/settings.json` hooks or Codex hooks are configured, so no rule is
-  enforced mechanically at tool-call time. Every rule's Enforcement section says what review
-  has to catch instead. Reviewer launch rows in `.claude/learning/dispatch-reconcile/` are
-  therefore not written automatically; the convergence checker treats a missing live ledger
-  as advisory and relies on the committed ledger.
+- **Hooks.** No `.claude/settings.json` hooks or Codex hooks are configured. `.claude/settings.json`
+  holds only permission rules that deny some `.env` file access in Claude Code
+  (`.claude/rules/security.md` § Enforcement). Where a rule has an Enforcement section, it says
+  what review has to catch. No hook writes reviewer launch rows in
+  `.claude/learning/dispatch-reconcile/`, so the convergence checker treats a missing live
+  ledger as advisory and relies on the committed ledger.
 - **A database test runner.** How a throwaway test database or service is provisioned is
   stack-specific and lives in the project's own test tooling.
 - **Multi-repo or upstream sync, telemetry, multi-operator coordination.** The harness assumes

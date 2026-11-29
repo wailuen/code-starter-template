@@ -92,11 +92,15 @@ confirms them with the user and writes the operational detail to `deploy/deploym
 ## Mechanical checks
 
 List any project-specific guard scripts here (secret scanning, forbidden-import checks,
-dependency-boundary checks, generated-file drift). Rules and reviewers treat this table as
-the inventory of what is enforced by tooling; anything not listed is enforced by review only.
+dependency-boundary checks, generated-file drift). Rules and reviewers use this table, and the
+note below it, to find the project checks that run as tools.
 
 | Check | Command | What a failure means |
 | --- | --- | --- |
 | Harness adapters match the manifest | `node .harness/bin/check-adapters.mjs` | A generated Claude/Codex adapter file drifted from `.harness/manifest.json`. |
 | Harness self-tests | `node --test ".harness/tests/*.mjs"` | A harness tool regressed. |
 | Secret scan | `<unset>` | A secret value is in the tree or in a saved review report; also run on reports before committing them (task-delivery § Review protocol and circuit breaker). |
+
+Not a runnable check, so not in the table: in Claude Code, `.claude/settings.json` denies some
+`.env` file access (`.claude/rules/security.md` § Enforcement describes it; the settings file
+is the exact list).
