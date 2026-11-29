@@ -74,7 +74,7 @@ git worktree list | grep -F "$wt_path"                          # verify it regi
 
 ### 3. Root the SESSION at the worktree
 
-- **Claude Code, first entry from the launch directory:** `EnterWorktree({path: "<wt_path>"})` re-roots THIS session into the sibling (verified: a sibling `path` on first entry from the launch dir is accepted). Do **NOT** use `EnterWorktree({name})` — it creates under `.claude/worktrees/` (the nesting trap). Entering a path outside `.claude/worktrees/`, such as this sibling, asks for your approval first (code.claude.com/docs/en/worktrees).
+- **Claude Code, first entry from the launch directory:** `EnterWorktree({path: "<wt_path>"})` re-roots THIS session into the sibling (verified: a sibling `path` on first entry from the launch dir is accepted). Do **NOT** use `EnterWorktree({name})` — it creates under `.claude/worktrees/` by default (the nesting trap), and from within a worktree session "only the `path` form is available and the target must be under `.claude/worktrees/`" (code.claude.com/docs/en/tools-reference), so the session could not move to the sibling afterwards. Entering a path outside `.claude/worktrees/`, such as this sibling, asks for your approval first (code.claude.com/docs/en/worktrees).
 - **Any CLI / most robust:** tell the user to launch a fresh session with the worktree as cwd (`cd "<wt_path>" && <cli>`). No first-entry caveat; works on Codex/Gemini (which have no `EnterWorktree`).
 
 ### 4. The PR-to-main loop (every task)
