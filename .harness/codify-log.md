@@ -16,4 +16,4 @@ it, may supersede an `awaiting user` row (`.harness/phases/codify.md` § Automat
 
 | Date | Run (branch / pull request) | Lesson (path) | Outcome | Detail |
 | --- | --- | --- | --- | --- |
-| 2026-11-29 | docs/codify-process-teardown / docs/codify-process-teardown-ask | `.harness/backlog/harness-02-process-teardown.md` | awaiting user | Rule 10 and its wiring wait on docs/codify-process-teardown-ask, waiting for the user |
+| 2026-11-29 | docs/codify-process-teardown / docs/codify-stop-own-tasks-ask | `.harness/backlog/harness-02-process-teardown.md` | awaiting user | Rule 10 (stop what you started) waits on docs/codify-stop-own-tasks-ask, waiting for the user; the leftover search stays in issue 11 |
