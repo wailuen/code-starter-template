@@ -18,8 +18,8 @@ same rule twice, under two paths — while a SIBLING-rooted session loads each e
 saw no double load of `CLAUDE.md` or of rules with no `paths`, but the Claude Code docs say `CLAUDE.md`
 files in parent folders do load (code.claude.com/docs/en/memory), so a nested root may get those
 twice as well. Sibling placement is therefore a quota
-requirement, not a tidiness preference. A dispatched subagent working in a nested worktree also
-receives path-scoped rules, so it can get the same rule twice too.
+requirement, not a tidiness preference. For dispatched subagents, see the "Dispatched
+subagents" paragraph of Rule 7.
 Full rationale: `.claude/rules/worktree-isolation.md` Rule 7.
 
 Durable session worktrees and transient agent-wave worktrees both live outside the repo:
@@ -74,7 +74,7 @@ git worktree list | grep -F "$wt_path"                          # verify it regi
 
 ### 3. Root the SESSION at the worktree
 
-- **Claude Code, first entry from the launch directory:** `EnterWorktree({path: "<wt_path>"})` re-roots THIS session into the sibling (verified: a sibling `path` on first entry from the launch dir is accepted). Do **NOT** use `EnterWorktree({name})` — it creates under `.claude/worktrees/` (the nesting trap), and subsequent `{path}` switches are restricted to `.claude/worktrees/`.
+- **Claude Code, first entry from the launch directory:** `EnterWorktree({path: "<wt_path>"})` re-roots THIS session into the sibling (verified: a sibling `path` on first entry from the launch dir is accepted). Do **NOT** use `EnterWorktree({name})` — it creates under `.claude/worktrees/` (the nesting trap), and Claude Code asks for approval before a later `{path}` switch (code.claude.com/docs/en/worktrees).
 - **Any CLI / most robust:** tell the user to launch a fresh session with the worktree as cwd (`cd "<wt_path>" && <cli>`). No first-entry caveat; works on Codex/Gemini (which have no `EnterWorktree`).
 
 ### 4. The PR-to-main loop (every task)
