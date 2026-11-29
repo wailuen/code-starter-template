@@ -52,7 +52,8 @@ maintenance burden, the blast radius, and how reversible it is.
 Recommend: queue a failed upload for retry instead of rejecting it. One-time cost: a small
 worker. Ongoing: users wait a few seconds during a storage outage instead of seeing a failure.
 Reversible: the old reject path stays as the timeout fallback.
-# DO NOT — Recommend: switch uploads to a queued retry.
+# DO NOT — no implications
+Recommend: switch uploads to a queued retry.
 ```
 
 **Why:** You already hold the context; surfacing it costs one paragraph, while making the
@@ -69,7 +70,8 @@ Recommend: Row-Level Security on every tenant table, fail-closed (no tenant cont
 zero rows). Pros: a forgotten filter shows as an empty result in tests, not a leak. Cons: every
 new table needs its policy before it can be queried, and forgetting it causes a confusing
 "always empty" bug.
-# DO NOT — Recommend: RLS everywhere. Pros: safe default, fails loud. (no cons)
+# DO NOT — pros only, cons left out
+Recommend: RLS everywhere. Pros: safe default, fails loud.
 ```
 
 **Why:** Hidden cons make a trade-off look one-way; users who discover them later stop
@@ -81,8 +83,11 @@ there for the user's answer is the correct, complete action, not a compromise, s
 it plainly.
 
 ```markdown
-# DO — Recommend: stop here. The work is converged; nothing is lost by stopping.
-# DO NOT — Recommend: stop here. Cons (honest): the write waits for next session.
+# DO — a clean gate-stop stated plainly
+Recommend: stop here. The work is converged; nothing is lost by stopping.
+# DO NOT — a made-up con that pushes toward continuing
+Recommend: stop here. Cons (honest): the write waits for next session; if you'd rather I keep
+going, just say so.
 ```
 
 **Why:** A con that changes nothing is filler; at a gate-stop it also misframes the
@@ -100,8 +105,9 @@ recommendation time.
 # DO — every term translated as it appears
 Recommend: add Row-Level Security (a database feature that hides one customer's rows from
 another automatically, so a bug in the application code can't leak data).
-# DO NOT — Recommend: wire RLS policies keyed on the tenant discriminator via the connection
-# wrapper so the pooled role can't bypass the isolation boundary.
+# DO NOT — jargon without translation
+Recommend: wire RLS policies keyed on the tenant discriminator via the connection wrapper so
+the pooled role can't bypass the isolation boundary.
 ```
 
 **Why:** Many users of this workflow are non-technical, and technical users switch
@@ -113,9 +119,11 @@ If the recommendation ends with a question, make it a yes/no confirmation or a s
 decision point — never a re-presentation of the menu you just declined to recommend on.
 
 ```markdown
-# DO — Recommend: revert PR #52 and redesign /migrate. Revert PR #52 now? (yes/no)
-# DO NOT — Recommend: revert PR #52. Or we could (a) patch forward, (b) start clean, (c) a
-# hybrid. Which way?
+# DO — recommendation, then yes/no
+Recommend: revert PR #52 and redesign /migrate. Revert PR #52 now? (yes/no)
+# DO NOT — re-ask the menu
+Recommend: revert PR #52. Or, alternatively, we could (a) patch forward, (b) start clean,
+(c) a hybrid. Which way?
 ```
 
 **Why:** A recommendation that ends in "or, alternatively, the menu" cancels itself out.
@@ -171,11 +179,13 @@ Whether to stop for ratification:
 ```markdown
 # DO — low confidence, no user decision covers it: recommend and escalate
 Recommend: name the new public CLI flag `--strict-mode` (matches two sibling flags).
-Confidence: LOW, only two siblings and no naming doc; users will script against it, so a
+Confidence: LOW, only two siblings and no convention doc; users will script against it, so a
 rename later breaks them. Ratify `--strict-mode`, or find the convention doc first?
 # DO — a user decision covers it ("follow the existing flag names"): proceed, then summarize
-"Named it `--strict-mode` per your instruction (low confidence two siblings make a convention)."
-# DO NOT — Going with `--strict-mode`. Done.
+"Named it `--strict-mode` per your instruction (low confidence that two siblings make a
+convention; say if you want another)."
+# DO NOT — hide the confidence
+Going with `--strict-mode` (matches two siblings). Done.
 ```
 
 **Why:** A pick the agent holds at low confidence looks like a verified one unless it is
@@ -196,10 +206,12 @@ or personal data into a commit body, journal entry or doc; private local config 
 into a committed shared file; one tenant's content into a global or synced file.
 
 ```markdown
-# DO — Recommend: commit a generic template (`<home-dir>/projects/...`), not your colleague's
-# real `.env.local` paths, which would move private config into a file the team reads.
-# Generic, or the real paths?
-# DO NOT — Wrote a colleague's real local paths into the shared doc (just a local commit). Done.
+# DO — name the boundary, offer the lower-exposure form, ask
+Recommend: commit a generic template (`<home-dir>/projects/...`), not your colleague's real
+`.env.local` paths, which would move private config into a file the team reads. Generic, or
+the real paths?
+# DO NOT — persist it because it is cheap and in scope
+Wrote a colleague's real local paths into the shared doc (just a local commit, in scope). Done.
 ```
 
 "It's only a local commit" and "I'll scrub it myself" are the usual ways this slips.
