@@ -1,0 +1,11 @@
+{
+  "branch": "docs/codify-stop-own-tasks-ask",
+  "round": 2,
+  "head": "46192a7cc25e1eba8ad64655e491a7360ebb251a",
+  "expected_reviewers": ["correctness", "security"],
+  "reviewers": [
+    {"id": "correctness", "verdict": "NOT_CLEAR", "evidence": ".harness/reviews/codify-stop-own-tasks-ask-correctness-r2.md"},
+    {"id": "security", "verdict": "NOT_CLEAR", "evidence": ".harness/reviews/codify-stop-own-tasks-ask-security-r2.md"}
+  ],
+  "root_causes": ["needs-user-list-completeness", "test-provisioning-detached-start", "sec-own-canonical-list-drift", "sec-own-indirect-container"]
+}
