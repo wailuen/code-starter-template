@@ -1,0 +1,14 @@
+{
+  "branch": "docs/codify-process-teardown-ask",
+  "round": 4,
+  "head": "f9c3c07f913f535548dc657379dc0971b9c7c4b2",
+  "debug": true,
+  "replan": ".harness/reviews/replan-codify-process-teardown-ask-4.md",
+  "expected_reviewers": ["correctness-debug", "security-debug"],
+  "reviewers": [
+    {"id": "correctness-debug", "verdict": "NOT_CLEAR", "evidence": ".harness/reviews/codify-process-teardown-ask-correctness-debug-r4.md"},
+    {"id": "security-debug", "verdict": "NOT_CLEAR", "evidence": ".harness/reviews/codify-process-teardown-ask-security-debug-r4.md"}
+  ],
+  "root_causes": ["non-offered-rows-not-shown", "sec-r3-attached-compose-stops-shared-service", "wrapper-child-orphaned", "test-infra-teardown-conflict",
+    "sec-r4-session-match-misses-interpreter-launch", "sec-r4-other-project-via-slug-folder", "sec-r4-lsof-failure-silent", "sec-r4-terminal-shell-offered-as-lead", "sec-r4-blanket-yes-selects-nothing", "sec-r4-agent-stop-if-it-can"]
+}
