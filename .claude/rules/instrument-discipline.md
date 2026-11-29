@@ -1,9 +1,3 @@
----
-priority: 0
-scope: baseline
-cli_delivery: baseline
----
-
 # Instrument Discipline — A Check That Cannot Discriminate Is Not Evidence
 
 Before you treat a check, probe, fixture, or test result as evidence of something, ask one question:

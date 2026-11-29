@@ -15,14 +15,14 @@ tool output — plus the clutter of a full checkout in the working tree.
 On (b): a session rooted at a NESTED worktree was measured (Claude Code 2.1.x, untracked-sentinel
 probe) to load **path-scoped** rules from BOTH its own `.claude/rules/` AND the ancestor repo's — the
 same rule twice, under two paths — while a SIBLING-rooted session loads each exactly once. `CLAUDE.md`
-and baseline (`priority: 0`) rules do NOT ancestor-load. Sibling placement is therefore a quota
+and rules with no `paths` (always loaded) do NOT ancestor-load. Sibling placement is therefore a quota
 requirement, not a tidiness preference. A dispatched subagent working in a nested worktree also
 receives path-scoped rules, so it can get the same rule twice too.
 Full rationale: `.claude/rules/worktree-isolation.md` Rule 7.
 
 Durable session worktrees and transient agent-wave worktrees both live outside the repo:
-`.claude/rules/worktree-isolation.md` Rule 1 retired `isolation: "worktree"` / `EnterWorktree({name})`,
-the flags that placed agent waves under `.claude/worktrees/`. They differ in LIFECYCLE, not
+this harness does not use Claude Code's `isolation: "worktree"` / `EnterWorktree({name})`
+(`.claude/rules/worktree-isolation.md` Rule 1), which place agent waves under `.claude/worktrees/`. They differ in LIFECYCLE, not
 placement. Use `/worktree` for a **human/session** worktree you root into and keep across tasks;
 for a wave, the orchestrator makes a transient per-shard sibling with `git worktree add` directly,
 dispatches with the absolute path pinned AND a mandated STEP-0 cwd assertion, and MUST reap it

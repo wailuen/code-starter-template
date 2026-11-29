@@ -1,8 +1,4 @@
 ---
-name: user-flow-validation
-description: Walk the actual user-facing flow before declaring any deliverable done. Tests passing is necessary but not sufficient. Receipts (verbatim command + verbatim output + user's next-step disposition) are required and must be scrubbed of secrets/PII before any public-surface embedding.
-priority: 10
-scope: path-scoped
 paths:
   - "src/**"
   - "app/**"

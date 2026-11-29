@@ -1,8 +1,3 @@
----
-priority: 0
-scope: baseline
----
-
 # Evidence-First Claims — No Assertion Without Quoted Evidence
 
 When you say why something failed, or flag something as suspicious, quote the actual line of output, code, or bytes that shows it — in the same message as the claim. Inference is fine, but say it's inference; don't state a guess in the same voice as something you actually read.

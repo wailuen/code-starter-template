@@ -1,6 +1,4 @@
 ---
-priority: 10
-scope: path-scoped
 paths:
   - ".harness/guides/review-round-recorder.md"
   - ".harness/phases/**"

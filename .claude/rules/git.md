@@ -1,8 +1,3 @@
----
-priority: 0
-scope: baseline
----
-
 # Git Workflow Rules
 
 ## Conventional Commits
