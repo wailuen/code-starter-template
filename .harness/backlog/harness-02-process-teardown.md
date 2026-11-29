@@ -12,7 +12,9 @@ orphan serves stale code; memory and containers pile up. Without a record of who
 a later session cannot tell this project's leftovers from other projects' processes or other
 Claude sessions, so it cannot safely clean up.
 
-Fix: extend Rule 8's "creation owns teardown" to processes (new Rule 10 in
-`.claude/rules/worktree-isolation.md`), wired into `/wrapup`, `/ws`, the dispatch guidance in
-`.harness/rules/agent-delegation.md` and the project profile. Change on branch
-`docs/codify-process-teardown-ask`.
+Fix, in two parts. (1) Extend Rule 8's "creation owns teardown" to processes (new Rule 10 in
+`.claude/rules/worktree-isolation.md`): start long-running work as a Claude Code background
+task and stop it with `TaskStop`; agents report their task ids; everything else needs the user.
+Wired into `/wrapup`, `/ws` and `.harness/rules/agent-delegation.md`. Change on branch
+`docs/codify-stop-own-tasks-ask`. (2) Finding leftovers from earlier sessions: not solved by a
+shell snippet in a rule; to be built and tested as a script, tracked in issue #11.
