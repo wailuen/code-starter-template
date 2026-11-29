@@ -1,0 +1,10 @@
+{
+  "branch": "docs/codify-cc-mechanical-ask",
+  "round": 1,
+  "head": "1215898b2a303d336dcb4e19d6e0b411280544a2",
+  "expected_reviewers": ["correctness"],
+  "reviewers": [
+    {"id": "correctness", "verdict": "CLEAR", "evidence": ".harness/reviews/codify-cc-mechanical-ask-correctness-r1.md"}
+  ],
+  "root_causes": []
+}
