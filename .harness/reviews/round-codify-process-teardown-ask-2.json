@@ -1,0 +1,12 @@
+{
+  "branch": "docs/codify-process-teardown-ask",
+  "round": 2,
+  "head": "e9c326154c79633ce159d86d1c0ec12c24bed54b",
+  "expected_reviewers": ["correctness", "security"],
+  "reviewers": [
+    {"id": "correctness", "verdict": "NOT_CLEAR", "evidence": ".harness/reviews/codify-process-teardown-ask-correctness-r2.md"},
+    {"id": "security", "verdict": "NOT_CLEAR", "evidence": ".harness/reviews/codify-process-teardown-ask-security-r2.md"}
+  ],
+  "root_causes": ["orphan-label-not-safe-to-stop", "session-detection-name-only", "session-row-offer-mismatch", "container-search-needs-profile", "search-exit-race-blank-row", "teardown-record-wording",
+    "security-finding-1", "security-finding-2", "security-finding-3", "security-finding-4", "security-finding-5", "security-finding-6", "security-finding-7", "security-finding-8"]
+}
