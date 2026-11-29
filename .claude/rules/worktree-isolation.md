@@ -287,10 +287,117 @@ git stash -u
 
 **Why:** Every other parallel-work hazard in this rule is bounded by the worktree boundary; the stash is the one primitive that reaches across it, which is why it looks safe and is not.
 
+### 10. Whoever Starts A Long-Running Process Stops It — Servers, Watchers, Background Commands
+
+Rule 8 makes the creator of a worktree its reaper; the same holds for a long-running process a
+session starts outside the project's test steps (defined below): a dev or preview server, a file watcher, a
+wait loop or other command started in the background. When its purpose ends, stop it, or hand its
+task id to the one who can. Outside the project's test steps, a container is never stopped
+without the user.
+
+**Out of scope.** The project's own test commands, and the provisioning, teardown and orphan
+clean-up steps the project profile records for them (together, "the project's test steps"), are
+not covered by this rule: they run as `.harness/guides/task-delivery.md` and
+`.harness/guides/project-profile.md` § Test infrastructure say, under § What needs the user
+exactly as before this rule existed. The profile's "Start the app locally" command is not a test
+step, so a server it starts is covered by this rule. Finding
+leftovers from earlier sessions is not covered either: there is no reliable way in this harness
+to tell this project's abandoned processes from ones another session or the user is still using
+(tracked at https://github.com/wailuen/code-starter-template/issues/11). Do not improvise one from
+`ps`, `lsof` or a port.
+
+**Starting (Claude Code).** Start a long-running process with the Bash tool's background option
+(`run_in_background`), never with `&`, `nohup`, `setsid`, a detach flag such as `docker … -d`, or
+another command that returns while what it started keeps running (`docker compose start`,
+`pm2 start`, `brew services start`): those leave no task id. If a step needs a server that only
+such a command starts, ask the user to start it and, later, to stop it, as in Codex. Note the
+task id the tool returns with its command, folder and, once the server prints it, its address
+and port. If Docker is installed, list the running containers (`docker ps -q`) just before you
+start it and again once it is up. In Codex no task handle is known to this harness (not tested):
+ask the user to start a server a step needs, and to stop it.
+
+**The one stop that needs no question.** The session that holds a background task id (the
+coordinator) may stop it with `TaskStop` when the step that needed it is done and the user is not
+using it (if you are not sure, ask), if all of these hold:
+
+- the tool returned the id to the coordinator's own call, or an agent it dispatched reported the
+  id with its full command and folder, and that command is one the coordinator told the agent to
+  run (its own words, or a project-profile command it named);
+- no container is involved: neither the command nor any script it runs (`npm run …`, `make …`,
+  a compose file — read them) calls `docker`, `docker compose`, `podman` or `kubectl`, or uses a
+  tool or framework that starts containers for it (Testcontainers, Quarkus Dev Services, Spring
+  Boot's Docker Compose support, .NET Aspire, skaffold); and, for its own task, `docker ps -q`
+  printed the same list at the start, once it was up and just before the stop (if it failed
+  because Docker is not running, it failed the same way all three times). If you cannot tell, it
+  is not this case.
+
+`TaskStop` returns the command of the task it stopped. For a reported id this is the only check
+that the id matches the agent's report, and it comes after the stop; that `TaskStop` reaches
+only this session's own background tasks is assumed, not tested. If the command is not the one
+you expected, tell the user at once. Everything else needs the user (`.harness/rules/autonomous-execution.md`
+§ What needs the user points here): any other stop, including `kill`, `pkill` or
+`docker compose down` on something this session started, stopping a dispatched agent (say that
+any server it started but had not reported may keep running), a `TaskStop` that fails because the id is not
+known, a PID or container id from memory or a report, and deleting data a process or container
+holds. A dispatched agent stops no background task and searches for no process; it lists each
+background task id still running in its final report. An agent that dispatched agents of its own
+passes their ids up the same way; only the top session stops anything.
+
+**After a stop.** `TaskStop` was seen to stop a `sh -c` wrapper together with the server it
+started; it has not been tested on a container or on a process that detaches itself. Check the
+server's port with `nc -z <address> <port>`, using the address it printed: it must exit 0 just
+before the stop and 1 after it (re-run the second check for up to a few seconds while the server
+closes). Any other pattern, or no `nc`, means you do not know: tell the user the address and
+folder. A task with no address or port (a watcher, a wait loop) has no port check; `TaskStop`'s
+result is what you report. If a start fails because the port is taken, tell the user too.
+Never look for the process yourself (`ps`, `lsof`, a port search).
+
+**Asking to stop.** Number each item and stop only the ones the user names. For a task, give its
+task id, command and folder. For a container, its id, name and folder; say another session may
+be using it, that stopping can delete data in it, and that removing it (`docker compose down`,
+`docker rm`) deletes everything stored inside it. A PID comes only from the user, or from a
+search the user asked for after you explained it: give its start time, folder and full command
+and say it may belong to another session still running; right before stopping, re-read
+`ps -o lstart=,command= -p <pid>` and stop only when both still match, with the plain signal to
+that one PID (`kill <pid>`), never `kill -9`, a process group or a name. In Codex, ask the user to
+stop it themselves. Never remove volumes (`docker compose down -v`, `docker rm -v`, a project's
+data-reset command) without the user's explicit yes to deleting that data. Never offer another
+project's process, a live Claude Code or Codex session, or a terminal host such as tmux or
+screen (stopping it closes every window inside it). Wherever a command is listed — in a report,
+a question or `.session-notes` — replace any secret in it as `.claude/rules/security.md`
+§ MUST NOT, "Redact secrets in review reports and receipts", describes. Task ids lost when the
+conversation was shortened or resumed are treated as unrecoverable (not tested); what they
+covered is a leftover from an earlier session.
+
+```text
+# DO — start as a background task, keep the id with its command, stop it through the tool
+docker ps -q          # before the start: note the list
+Bash(run_in_background: true, command: "npm run dev")   → task id b1x2… (npm run dev, ./web, localhost:5173)
+docker ps -q          # once up: same list; package.json "dev" runs vite, no container tool
+docker ps -q          # just before the stop: still the same list
+nc -z localhost 5173   # exits 0: it answers
+TaskStop(task_id: "b1x2…")
+nc -z localhost 5173   # exits 1: the port is free
+# DO NOT — start detached, search for a PID, stop by name, force-kill, stop a terminal host
+npm run dev &
+nohup npm run dev &
+docker compose up -d
+lsof -i :5173
+pkill -f vite
+kill -9 <pid>
+tmux kill-server
+```
+
+**Why:** A finished agent with a live background command keeps showing as "waiting"; an idle
+server keeps its port, so the next start command refuses to run; a server from a deleted
+worktree serves code that no longer exists. Nothing reaps them unless the one who started them
+does, and by the next session nobody remembers who that was.
+
 ## Enforcement
 
 No hook checks this automatically — no PreToolUse check flags a `git stash` in a repo carrying
-linked worktrees, and no SessionEnd process reaps abandoned worktrees. Catching a violation of
+linked worktrees, no SessionEnd process reaps abandoned worktrees, and nothing stops a process
+its starter left running (Rule 10). Catching a violation of
 any rule above depends on the agent applying it and on review. A project that adds a hook for
 any of them should name it here.
 
@@ -299,6 +406,10 @@ any of them should name it here.
 - Leave a wave's worktrees on disk once the wave has closed, or reap one by `--force` / `rm -rf` instead of a bare `git worktree remove`
 
 **Why:** Accumulation is unbounded and ends at a full volume; `--force` and `rm -rf` defeat the one refusal that protects unstaged and untracked-not-ignored work, which has no reflog.
+
+- Outside the project's test steps, leave a server, watcher or background command running after its purpose ended without stopping it or handing its task id to the one who can, stop a container without the user, or stop another project's process
+
+**Why:** Leftovers hold ports and serve stale code, and nothing else reaps them (Rule 10); another project's process is not yours to stop.
 
 - Launch an agent with `isolation: "worktree"` or `EnterWorktree({name})` at all — or dispatch into a pre-made worktree without both pinning its absolute path and requiring the step-0 cwd assertion
 

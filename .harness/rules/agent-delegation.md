@@ -23,6 +23,15 @@ content, delivery acceptance, trust boundary, absolute worktree path, pinned com
 relevant, owned paths, and where it should report back to — not the entire journal
 history. Picking a stronger model is not a substitute for a real verification plan.
 
+Every dispatch prompt carries this text word for word: "In Claude Code, start a long-running
+process with the Bash tool's background option, never `&`, `nohup`, `setsid`, a detach flag
+such as `docker … -d`, or another command that returns while what it started keeps running; if a
+step needs such a command, ask the coordinator. In Codex, ask the coordinator instead. Stop no background task, stop or remove no container, and search
+for no process. The project's test commands, and the provisioning and clean-up the project
+profile records for them, run as the profile says. In your final report, list each background
+task id still running with its full command (secrets replaced), folder and reason." What the
+coordinator does with the listed ids is set by `.claude/rules/worktree-isolation.md` Rule 10.
+
 ## Worktree orchestration
 
 Create a sibling checkout outside the repository before parallel work. Each agent's

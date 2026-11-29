@@ -100,7 +100,7 @@ git worktree list                                          # linked worktrees st
 
 Surface: `.session-notes` untouched >30 days (rewrite it with `/wrapup` or delete it). For worktrees: a tree with
 no uncommitted changes and whose commits are already reachable from `origin/main` or a merged PR
-is safe to remove (`git worktree remove <path>`) — removing the directory never deletes the
+is safe to remove (`git worktree remove <path>`; this session's background tasks in it first follow `.claude/rules/worktree-isolation.md` Rule 10, and no process search is run for older ones) — removing the directory never deletes the
 branch (`.claude/rules/worktree-isolation.md` Rule 8). A tree with real uncommitted work, or
 commits on no remote and no merged PR, is a KEEP — name it and why, don't touch it.
 

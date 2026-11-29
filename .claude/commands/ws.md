@@ -71,6 +71,12 @@ waiting for you." Check each of these:
   security updates were last checked N days ago. Run `/sweep`?"
 - **External setup the next wave needs** — any credential or account the plan asked the user
   for (`.harness/guides/task-delivery.md` § Before a wave starts) and not yet provided.
+- **Background tasks still running** — list this session's background tasks and the task ids
+  its agents listed, each numbered with its task id, command (secrets replaced) and folder
+  (only listed here; this command changes nothing). Anything about stopping them follows
+  `.claude/rules/worktree-isolation.md` Rule 10. Leftovers from earlier sessions, and tasks
+  whose ids were lost when the conversation was shortened, are not checked yet; say so rather
+  than "none".
 - **Parked hotfix follow-ups** — parked proposals whose first line is `Source: hotfix <fix-id>`:
   that area shipped on an emergency review and still needs its full review through `/todos`.
 

@@ -41,6 +41,12 @@ user last confirmed them; then report that under Open questions instead of a dri
 drift ("N production-touching commits not deployed") under Outstanding work, and ask the user
 under Open questions whether to deploy. Do not deploy just because the session is ending.
 
+**Running processes:** handle this session's background tasks under
+`.claude/rules/worktree-isolation.md` Rule 10; read it before stopping one. Name anything left
+running on purpose under In-flight state, with its task id, command (secrets replaced) and
+folder. Leftovers from earlier sessions are not checked yet (Rule 10, "Out of scope"); do not
+improvise a search.
+
 **Lessons:** run `/learn`. If it reports open lessons and the moment is right
 (`.harness/phases/codify.md` § When it runs — the right moment and what counts), run
 `/codify` before writing the notes. Otherwise don't codify: list the open lessons under
