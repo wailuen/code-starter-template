@@ -1,7 +1,4 @@
 ---
-priority: 10
-scope: path-scoped
-cli_delivery: skill-channel
 paths:
   - "**/*.py"
   - "**/*.rs"

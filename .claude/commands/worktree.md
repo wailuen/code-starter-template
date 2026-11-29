@@ -14,22 +14,25 @@ tool output — plus the clutter of a full checkout in the working tree.
 
 On (b): a session rooted at a NESTED worktree was measured (Claude Code 2.1.x, untracked-sentinel
 probe) to load **path-scoped** rules from BOTH its own `.claude/rules/` AND the ancestor repo's — the
-same rule twice, under two paths — while a SIBLING-rooted session loads each exactly once. `CLAUDE.md`
-and baseline (`priority: 0`) rules do NOT ancestor-load. Sibling placement is therefore a quota
-requirement, not a tidiness preference. A dispatched subagent working in a nested worktree also
-receives path-scoped rules, so it can get the same rule twice too.
+same rule twice, under two paths — while a SIBLING-rooted session loads each exactly once. That probe
+saw no double load of `CLAUDE.md` or of rules with no `paths`, but the Claude Code docs say `CLAUDE.md`
+files in parent folders do load (code.claude.com/docs/en/memory), so a nested root may get those
+twice as well. Sibling placement is therefore a quota
+requirement, not a tidiness preference. For dispatched subagents, see the "Dispatched
+subagents" paragraph of Rule 7.
 Full rationale: `.claude/rules/worktree-isolation.md` Rule 7.
 
 Durable session worktrees and transient agent-wave worktrees both live outside the repo:
-`.claude/rules/worktree-isolation.md` Rule 1 retired `isolation: "worktree"` / `EnterWorktree({name})`,
-the flags that placed agent waves under `.claude/worktrees/`. They differ in LIFECYCLE, not
+this harness does not use Claude Code's `isolation: "worktree"` (for agent waves) or
+`EnterWorktree({name})` (for a session), both of which place the worktree under `.claude/worktrees/` by default
+(`.claude/rules/worktree-isolation.md` Rules 1 and 7). They differ in LIFECYCLE, not
 placement. Use `/worktree` for a **human/session** worktree you root into and keep across tasks;
 for a wave, the orchestrator makes a transient per-shard sibling with `git worktree add` directly,
 dispatches with the absolute path pinned AND a mandated STEP-0 cwd assertion, and MUST reap it
 at the wave's terminal-lane transition (`.claude/rules/worktree-isolation.md` Rule 8). A session
 that roots into its worktree (this command, step 3) gets the cwd guarantee from the launch/
 re-root itself, so it needs no such assertion — a DISPATCHED agent does, because nothing sets
-its cwd once the flag is gone.
+its cwd when the `isolation` option is not used.
 
 ## Arguments
 
@@ -71,7 +74,7 @@ git worktree list | grep -F "$wt_path"                          # verify it regi
 
 ### 3. Root the SESSION at the worktree
 
-- **Claude Code, first entry from the launch directory:** `EnterWorktree({path: "<wt_path>"})` re-roots THIS session into the sibling (verified: a sibling `path` on first entry from the launch dir is accepted). Do **NOT** use `EnterWorktree({name})` — it creates under `.claude/worktrees/` (the nesting trap), and subsequent `{path}` switches are restricted to `.claude/worktrees/`.
+- **Claude Code, first entry from the launch directory:** `EnterWorktree({path: "<wt_path>"})` re-roots THIS session into the sibling (verified: a sibling `path` on first entry from the launch dir is accepted). Do **NOT** use `EnterWorktree({name})` — it creates under `.claude/worktrees/` by default (the nesting trap), and from within a worktree session "only the `path` form is available and the target must be under `.claude/worktrees/`" (code.claude.com/docs/en/tools-reference), so the session could not move to the sibling afterwards. Entering a path outside `.claude/worktrees/`, such as this sibling, asks for your approval first (code.claude.com/docs/en/worktrees).
 - **Any CLI / most robust:** tell the user to launch a fresh session with the worktree as cwd (`cd "<wt_path>" && <cli>`). No first-entry caveat; works on Codex/Gemini (which have no `EnterWorktree`).
 
 ### 4. The PR-to-main loop (every task)

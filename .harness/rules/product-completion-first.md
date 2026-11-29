@@ -1,13 +1,3 @@
----
-priority: 10
-scope: path-scoped
-cli_delivery: skill-channel
-paths:
-  - ".claude/commands/**"
-  - ".harness/phases/**"
-  - "**/todos/**"
----
-
 # Product-Completion-First — Triage Gate Findings By Category, Not Severity
 
 `.harness/guides/task-delivery.md` and `.harness/rules/completion-criterion.md` govern

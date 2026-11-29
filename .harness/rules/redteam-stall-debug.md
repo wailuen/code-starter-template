@@ -1,15 +1,3 @@
----
-priority: 10
-scope: path-scoped
-paths:
-  - ".harness/guides/review-round-recorder.md"
-  - ".harness/phases/**"
-  - ".claude/commands/**"
-  - ".harness/bin/record-review-round.mjs"
-  - ".harness/lib/redteam-stall.cjs"
-  - "**/04-validate/**"
----
-
 # Review stalls require a changed approach
 
 Count complete review rounds, not reviewer messages. The orchestrator aggregates all

@@ -1,8 +1,3 @@
----
-priority: 0
-scope: baseline
----
-
 # Security Rules
 
 These apply to every code change in the repository.

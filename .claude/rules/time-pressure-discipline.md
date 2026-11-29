@@ -1,8 +1,3 @@
----
-priority: 0
-scope: baseline
----
-
 # Time-Pressure Discipline — Parallelize, Don't Shortcut
 
 This rule applies when the user presses for speed on work where a procedure step could be

@@ -1,8 +1,3 @@
----
-priority: 0
-scope: baseline
----
-
 # Zero-Tolerance Rules
 
 ## Scope

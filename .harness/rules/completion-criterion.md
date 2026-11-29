@@ -1,17 +1,3 @@
----
-priority: 10
-scope: path-scoped
-cli_delivery: skill-channel
-paths:
-  - "**/todos/**"
-  - "**/specs/**"
-  - "**/briefs/**"
-  - "**/.session-notes*"
-  - "**/.session-notes.d/**"
-  - ".claude/commands/**"
-  - ".harness/phases/**"
----
-
 # Completion criterion
 
 Completion means satisfying an explicit accepted contract with evidence. Searching

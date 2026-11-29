@@ -1,8 +1,3 @@
----
-priority: 0
-scope: baseline
----
-
 # Agent orchestration
 
 For the project delivery phases, `.harness/guides/task-delivery.md` is the execution

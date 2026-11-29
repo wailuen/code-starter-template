@@ -1,14 +1,3 @@
----
-name: impossibility-surface
-description: "Justify happy-path test gaps that a lower-layer security control makes physically unreachable. Use when a test you 'should' write cannot be executed and you need to document why so auditors don't file the missing test as a bug."
-priority: HIGH
-tags: [testing, security, tenant-isolation, row-level-security, layering, audit]
-paths:
-  - "tests/**"
-  - "**/*test*"
-  - "**/*spec*"
----
-
 # Impossibility Surface
 
 When a happy-path test for a layer cannot run because a documented security control or OS-level constraint at a *lower* layer makes it physically impossible, that test gap is an **impossibility surface**. The pattern says: write the gap down with the *reason* and a *link to where the coverage actually lives*, so future auditors don't file the missing test as a defect and the next contributor doesn't try to "fix" it by weakening the security control.

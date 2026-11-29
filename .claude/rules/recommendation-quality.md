@@ -1,8 +1,3 @@
----
-priority: 0
-scope: baseline
----
-
 # Recommendation Quality — No Suggestion Without Recommendation
 
 When you put a choice to the user — options, paths forward, design trade-offs, technical

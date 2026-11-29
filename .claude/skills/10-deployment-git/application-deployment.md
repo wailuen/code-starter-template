@@ -1,7 +1,3 @@
----
-description: "The deploy/deployment-config.md schema, onboarding reference for /deploy (the steps themselves are in /deploy), the six levels of deploy failure, and per-framework checks that users see the new build. Use when /deploy --onboard runs, when writing or auditing deploy/deployment-config.md, or when a deploy looks done but users still see old code."
----
-
 # Application Deployment
 
 For applications that ship running code (containers, edge functions, VMs, k8s, mobile stores). Distinct from publishing a library package to a registry (PyPI, crates.io, npm, Maven Central), which this skill does not cover.

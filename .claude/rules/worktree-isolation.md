@@ -1,6 +1,4 @@
 ---
-priority: 10
-scope: path-scoped
 paths:
   - ".harness/phases/implement.md"
   - ".harness/phases/redteam.md"
@@ -13,15 +11,15 @@ paths:
 
 # Worktree Isolation Rules
 
-Parallel agents run in their own git worktree so compile/test jobs do not fight over the same dependency directory (`node_modules/`, `.venv/`, `target/`) or build output. The orchestrator creates the worktree as a sibling outside the repo (Rule 7 placement) and hands it to the agent by absolute path; the harness flag `isolation: "worktree"` is retired (Rule 1) because it places the worktree under the repo's own `.claude/`. The isolation is only real if the agent actually edits files inside its assigned worktree path.
+Parallel agents run in their own git worktree so compile/test jobs do not fight over the same dependency directory (`node_modules/`, `.venv/`, `target/`) or build output. The orchestrator creates the worktree as a sibling outside the repo (Rule 7 placement) and hands it to the agent by absolute path; this harness does not use Claude Code's `isolation: "worktree"` option (Rule 1), which is still supported but by default places the worktree under the repo's own `.claude/`. The isolation is only real if the agent actually edits files inside its assigned worktree path.
 
 ## MUST Rules
 
 ### 1. Pre-Made Sibling Worktree, Plus A Required First-Step Location Check
 
-This rule has two parts, and both are required: part (b) replaces the working-directory guarantee the retired flag used to provide.
+This rule has two parts, and both are required: part (b) replaces the working-directory guarantee that option would provide.
 
-**(a) Placement + naming.** The orchestrator creates the agent's worktree itself as a sibling outside the repo (Rule 7 placement; `/worktree` or a hand-rolled `git worktree add`), then dispatches without any harness isolation flag, naming that absolute path in the prompt. Do not pass `isolation: "worktree"` or use `EnterWorktree({name})`: both place the worktree at `<repo>/.claude/worktrees/agent-<id>`, nested under the repo's own `.claude/`.
+**(a) Placement + naming.** The orchestrator creates the agent's worktree itself as a sibling outside the repo (Rule 7 placement; `/worktree` or a hand-rolled `git worktree add`), then dispatches without Claude Code's isolation option, naming that absolute path in the prompt. Do not pass `isolation: "worktree"` or use `EnterWorktree({name})`: both place the worktree under `<repo>/.claude/worktrees/` by default, nested under the repo's own `.claude/`.
 
 **(b) First-step assertion.** The dispatch prompt must require the agent's first action to be `cd <worktree>` followed by the assertion below, and must tell the agent to stop if the assertion fails — a check that only reports does not prevent writes to the main checkout. A dispatch that names the path without requiring the assertion is not isolated. The assertion compares resolved paths (`pwd -P`, not the passed string) and rejects the main checkout:
 
@@ -36,7 +34,7 @@ main=$(cd "$(dirname "$(git rev-parse --path-format=absolute --git-common-dir)")
 Two forms do not work as the assertion: `git -C <worktree> …` (never establishes cwd — it leaves the agent in the main checkout) and a bare first `git rev-parse --show-toplevel` (resolves to the main checkout on every dispatch, so it always refuses). Only `cd` first, then assert, is both runnable and meaningful. Pairs with Rule 2a: step 0 sets the floor; each later location-dependent invocation re-asserts.
 
 ```python
-# DO — pre-made SIBLING, no isolation flag, STEP-0 assertion MANDATED in the prompt
+# DO — pre-made SIBLING, no `isolation` option, STEP-0 assertion MANDATED in the prompt
 wt = "/Users/me/repos/.myrepo-wt/shard-abc"      # sibling of the repo, NEVER under it
 Agent(prompt=f"""Working directory: {wt}
 First, run the check above exactly as written and compare the resolved paths; if they
@@ -44,7 +42,7 @@ do not match, stop and report — do not fall back to the main checkout.
 Write only inside {wt}; never write to an absolute path rooted anywhere else.
 """)
 
-# DO NOT — the retired flag (lands at <repo>/.claude/worktrees/agent-<id>); a sibling path
+# DO NOT — the `isolation` option (lands under <repo>/.claude/worktrees/ by default); a sibling path
 # named with NO assertion mandated; or `git -C` / a bare first rev-parse AS the assertion
 Agent(isolation="worktree", prompt="Implement feature X — use backend-specialist patterns.")
 Agent(prompt=f"Working directory: {wt}\nImplement feature X.")
@@ -53,7 +51,7 @@ Agent(prompt=f'STEP 0: git -C "{wt}" rev-parse --show-toplevel')
 
 Naming the directory in the prompt is not enough, an un-asserted `cd` is an assumption, and comparing the toplevel to the string you passed refuses spuriously on any symlinked prefix.
 
-**Why:** The retired flag is what set the agent's working directory, and prompt text is not a guarantee, so part (b) replaces that guarantee rather than supplementing it — without it the rule trades a bounded quota cost for unbounded silent work loss to the main checkout. Any future edit to an assertion here must state which inputs make it fail and which make it pass, because both a form that could never fail and one that could never pass on a symlinked path have occurred.
+**Why:** That option is what would set the agent's working directory, and prompt text is not a guarantee, so part (b) replaces that guarantee rather than supplementing it — without it the rule trades the bounded cost of a checkout under `.claude/` for unbounded silent work loss to the main checkout. Any future edit to an assertion here must state which inputs make it fail and which make it pass, because both a form that could never fail and one that could never pass on a symlinked path have occurred.
 
 ### 2. Specialist Agents Self-Verify Cwd At Start
 
@@ -186,7 +184,7 @@ git worktree add .claude/worktrees/shard-a  # branches from whatever HEAD happen
 
 ### 6. Worktree Branch Name Matches The Prompt's Declared Name
 
-When the orchestrator prompt specifies a branch name (e.g. `feat/user-invites-emails`), create the worktree with that exact branch name — not the harness default `worktree-agent-<hash>`: pass `-b <branch>` explicitly to `git worktree add`, and have the agent prompt verify `git rev-parse --abbrev-ref HEAD` matches the declared name before committing.
+When the orchestrator prompt specifies a branch name (e.g. `feat/user-invites-emails`), create the worktree with that exact branch name — not a generated default such as `worktree-agent-<hash>`: pass `-b <branch>` explicitly to `git worktree add`, and have the agent prompt verify `git rev-parse --abbrev-ref HEAD` matches the declared name before committing.
 
 ```python
 # DO — explicit branch name on worktree creation
@@ -198,19 +196,19 @@ cd "{worktree}" || exit 1
 [ "$(git rev-parse --show-toplevel)" = "$(pwd -P)" ] || exit 1
 [ "$(git rev-parse --abbrev-ref HEAD)" = "{branch}" ] || exit 1""")
 
-# DO NOT — omit -b (or use the retired flag) and inherit a worktree-agent-<hash> default
+# DO NOT — omit -b (or pass the `isolation` option) and get a branch name the plan never named
 Agent(isolation="worktree", prompt="Implement the invite-email flow")
 ```
 
-**Why:** Branch names are the primary `git log --grep` surface for tracing a shard back to its plan — `feat/user-invites-emails` surfaces in history; `worktree-agent-aa7fb6a6` is a meaningless hash. Post-merge audits cannot check "did every planned shard land?" by grep when half the branches use harness defaults.
+**Why:** Branch names are the primary `git log --grep` surface for tracing a shard back to its plan — `feat/user-invites-emails` surfaces in history; `worktree-agent-aa7fb6a6` is a meaningless hash. Post-merge audits cannot check "did every planned shard land?" by grep when half the branches use generated names.
 
 ### 7. Session/Operator Worktrees Live In A Sibling Outside The Repo — Never Nested Under `.claude/worktrees/`
 
 Rules 1–6 govern the transient **agent-wave** worktree (since Rule 1, an orchestrator-made sibling too). A durable **session/operator** worktree — one a human or session roots into across a task — is a different artifact. Create it outside the repo working tree, as a sibling in the main repo's parent dir (`<main-repo-parent>/.<repo-slug>-wt/<name>`), never under the repo's own `.claude/worktrees/` or anywhere below the repo root. The canonical mechanism is **`/worktree`**; a hand-rolled `git worktree add` follows the same placement. Root the session by launching the CLI with the sibling as cwd (robust), or — Claude Code only — `EnterWorktree({path: <sibling>})` on first entry. Do not use `EnterWorktree({name})` for durable session work (it creates under `.claude/worktrees/` — the nesting trap). Every task: branch off `origin/<default>`, PR to main, merge once its gate passes (who confirms which merge: `.harness/rules/autonomous-execution.md` § What needs the user), return.
 
-**Placement matters for any worktree a session roots into, and the reason is context cost, not tidiness.** A nested root duplicates the matching path-scoped rule set (a session rooted at a nested worktree loads the same path-scoped rule twice — once from its own `.claude/rules/`, once inherited from the ancestor repo — while a sibling-rooted session loads each exactly once). `CLAUDE.md` and unconditional rules do not ancestor-load this way; only path-scoped ones do.
+**Placement matters for any worktree a session roots into, and the reason is context cost, not tidiness.** A nested root duplicates the matching path-scoped rule set (a session rooted at a nested worktree loads the same path-scoped rule twice — once from its own `.claude/rules/`, once inherited from the ancestor repo — while a sibling-rooted session loads each exactly once). The harness's own probe saw this only for path-scoped rules, but the Claude Code docs say `CLAUDE.md` files in parent folders load too (code.claude.com/docs/en/memory), so a nested root may get those twice as well.
 
-**Dispatched subagents get path-scoped rules too.** A path-scoped rule also loads into a dispatched subagent when it reads a matching file, so a subagent working in a nested worktree can receive the same rule twice, just as a session can. For hand-rolled agent-wave worktrees, grounds (b) and (c) below also apply.
+**Dispatched subagents.** A path-scoped rule also loads into a dispatched subagent when it reads a matching file. The Claude Code docs say a subagent in a `.claude/worktrees/` worktree that Claude Code made does not load that worktree's own `CLAUDE.md` or `.claude/rules/` (code.claude.com/docs/en/worktrees); they do not say the same for a nested worktree made by hand, so treat that one as able to receive a rule twice. For hand-rolled agent-wave worktrees, grounds (b) and (c) below also apply.
 
 ```bash
 # DO — sibling worktree in the MAIN repo's parent, derived location-independently from the SHARED
@@ -272,7 +270,7 @@ git worktree remove --force "$wt"   ;   rm -rf "$WT_PARENT"/*
 
 An unmerged-looking branch is not automatically KEEP (`git cherry origin/<default> <branch>` decides — `-` means the patch is already upstream under another name), and "durable" means not deleted between tasks, never permanent.
 
-**Why:** Retiring the auto-cleaning `isolation: "worktree"` flag moved creation onto the orchestrator and teardown onto nothing — abandoned worktrees can fill a disk fast if nobody reaps them, and the gap is easy to miss because every warning about worktrees is about protecting work from cleanup, never about doing the cleanup.
+**Why:** Not using Claude Code's auto-cleaning `isolation: "worktree"` option moved creation onto the orchestrator and teardown onto nothing — abandoned worktrees can fill a disk fast if nobody reaps them, and the gap is easy to miss because every warning about worktrees is about protecting work from cleanup, never about doing the cleanup.
 
 ### 9. The Stash Stack Is `.git`-Scoped And Shared — Never Stash In A Worktree-Carrying Repo
 
@@ -413,7 +411,7 @@ any of them should name it here.
 
 - Launch an agent with `isolation: "worktree"` or `EnterWorktree({name})` at all — or dispatch into a pre-made worktree without both pinning its absolute path and requiring the step-0 cwd assertion
 
-**Why:** Both flags place the worktree under the repo's own `.claude/` (Rule 7's double-load cost). Retiring them also removes the cwd guarantee they provided, so a dispatch that names the path but does not require the assertion leaves nothing pinning the agent — and its writes can land in the main checkout.
+**Why:** Both place the worktree under the repo's own `.claude/` by default (Rule 7: a full checkout inside the repo's `.claude/**` glob range, plus clutter). Not using them also gives up the cwd guarantee they provide, so a dispatch that names the path but does not require the assertion leaves nothing pinning the agent — and its writes can land in the main checkout.
 
 - Use `git -C <worktree> …`, or a bare `git rev-parse --show-toplevel`, as the step-0 assertion
 
@@ -435,4 +433,4 @@ any of them should name it here.
 
 **Why:** `process.cwd()` resolves to whatever the CLI process was launched with (the main checkout), not the worktree; relative paths inherit the same problem.
 
-Origin: specialist agents drifting to the main checkout lost real work, and the retired isolation flag nested worktrees under the repo's own `.claude/`; each rule above closes one of those failure paths.
+Origin: specialist agents drifting to the main checkout lost real work, and Claude Code's isolation option nested worktrees under the repo's own `.claude/`; each rule above closes one of those failure paths.

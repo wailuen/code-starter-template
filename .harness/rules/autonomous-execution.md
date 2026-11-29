@@ -1,8 +1,3 @@
----
-priority: 0
-scope: baseline
----
-
 # Autonomous execution
 
 The user defines the outcome and operating envelope. The agent implements and verifies

@@ -1,14 +1,3 @@
----
-name: oidc-offline-crypto-test-vectors
-description: "Deterministic offline asymmetric-crypto test vectors (JWKS/JWT RS256/ES256/PS256) with zero key-gen dev-dependency, plus the alg-confusion fail-closed verification defense. Use when testing sign/verify, seal/unseal, or JWKS verification."
-priority: HIGH
-tags: [testing, security, oidc, jwt, jwks, crypto, test-vectors, alg-confusion]
-paths:
-  - "tests/**"
-  - "**/*test*"
-  - "**/*spec*"
----
-
 # OIDC / Asymmetric-Crypto Offline Test Vectors
 
 To test asymmetric-crypto verification — JWKS / JWT (`RS256` / `ES256` / `PS256`), sign/verify, seal/unseal — WITHOUT adding a key-generation dev-dependency and WITHOUT any network call, generate the keypair + JWK + signed token ONCE offline, COMMIT the DER/JWK material as test constants, then mint tokens in-test from those fixed constants. The result is zero new dev-dep, fully deterministic, and reproducible across every CI run and every contributor's machine.

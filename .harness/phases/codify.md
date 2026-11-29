@@ -177,8 +177,9 @@ there first:
 
 - `.harness/phases/<phase>.md` — a phase procedure (both runtimes read it).
 - `.harness/rules/<rule>.md` — a shared rule. `.claude/rules/<same name>.md` is a short
-  pointer to it (a few lines, plus `paths:` frontmatter on some): edit the `.harness/rules/`
-  file, never the pointer.
+  pointer to it (a few lines, plus `paths:` frontmatter on some, which is what decides when
+  Claude Code loads it): edit the rule's content in the `.harness/rules/` file, never in the
+  pointer; a change to when it loads goes in the pointer's `paths:`.
 - `.harness/roles/<role>.md` — a role brief that agents load.
 - `.harness/guides/` — the delivery contract and the project profile.
 - `.harness/manifest.json` — phase and role names and descriptions; after changing it run

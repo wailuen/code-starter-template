@@ -1,8 +1,3 @@
----
-priority: 0
-scope: baseline
----
-
 # Communication Style
 
 Many users of this workflow are non-technical. Default to plain language; match the user's level if they speak technically.
