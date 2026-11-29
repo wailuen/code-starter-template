@@ -1,7 +1,6 @@
 ---
 name: oidc-offline-crypto-test-vectors
 description: "Deterministic offline asymmetric-crypto test vectors (JWKS/JWT RS256/ES256/PS256) with zero key-gen dev-dependency, plus the alg-confusion fail-closed verification defense. Use when testing sign/verify, seal/unseal, or JWKS verification."
-priority: HIGH
 tags: [testing, security, oidc, jwt, jwks, crypto, test-vectors, alg-confusion]
 paths:
   - "tests/**"

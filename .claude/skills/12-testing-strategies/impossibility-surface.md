@@ -1,7 +1,6 @@
 ---
 name: impossibility-surface
 description: "Justify happy-path test gaps that a lower-layer security control makes physically unreachable. Use when a test you 'should' write cannot be executed and you need to document why so auditors don't file the missing test as a bug."
-priority: HIGH
 tags: [testing, security, tenant-isolation, row-level-security, layering, audit]
 paths:
   - "tests/**"

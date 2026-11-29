@@ -1,14 +1,3 @@
----
-paths:
-  - ".harness/phases/implement.md"
-  - ".harness/phases/redteam.md"
-  - ".harness/roles/implementer.md"
-  - ".harness/roles/reviewer.md"
-  - "**/e2e/**"
-  - "**/*.e2e.*"
-  - "**/playwright*"
----
-
 # End-To-End Testing Rules
 
 These rules govern browser-driven end-to-end (E2E) and redteam browser runs.

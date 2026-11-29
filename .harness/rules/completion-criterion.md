@@ -1,14 +1,3 @@
----
-paths:
-  - "**/todos/**"
-  - "**/specs/**"
-  - "**/briefs/**"
-  - "**/.session-notes*"
-  - "**/.session-notes.d/**"
-  - ".claude/commands/**"
-  - ".harness/phases/**"
----
-
 # Completion criterion
 
 Completion means satisfying an explicit accepted contract with evidence. Searching
