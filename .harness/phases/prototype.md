@@ -128,10 +128,10 @@ Rules for the pages:
    `docs/prototype-<n>` branch and any page it changed is approved again.
 6. **Show the user.** Say in plain words what is there (how many screens, in which phases) and
    how to look at it: offer to open `index.html` in their browser; each screen's phone · tablet ·
-   desktop link shows the three sizes (400, 800 and 1280 pixels). To try it on their own phone,
+   desktop link shows the three sizes (400, 800 and 1280 pixels). To try it on their phone,
    offer to start a temporary preview on this computer that phones on the same Wi-Fi can open —
-   ask first, because other people on that network could open it too — and stop it when they
-   are done. Ask them to walk the main flow as a new user and say what to change.
+   ask first, because other people on that network could open it too — read `.claude/rules/worktree-isolation.md`
+   Rule 10 before starting it, and follow it again when they are done. Ask them to walk the main flow as a new user and say what to change.
 7. **Change it until the user is happy.** Apply each change request, update `SCREENS.md` and
    `DESIGN.md`, re-run steps 4 and 5 for the changed screens, and say what changed. A request
    that adds, drops or changes a feature (not just its look) changes the PRD: say so, and with
