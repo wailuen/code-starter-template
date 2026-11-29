@@ -1,0 +1,10 @@
+{
+  "branch": "docs/codify-cc-trim-ask",
+  "round": 2,
+  "head": "d3c2bfa87904ebb51264ae4bc8aa6272fba32216",
+  "expected_reviewers": ["correctness"],
+  "reviewers": [
+    {"id": "correctness", "verdict": "CLEAR", "evidence": ".harness/reviews/codify-cc-trim-ask-correctness-r2.md"}
+  ],
+  "root_causes": []
+}
