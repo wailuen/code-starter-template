@@ -1,0 +1,11 @@
+{
+  "branch": "docs/codify-cc-mechanical-ask",
+  "round": 5,
+  "head": "2d0d50fa9fc7d0f192b71ffe411e35a1a7d3982f",
+  "expected_reviewers": ["correctness-debug"],
+  "reviewers": [
+    {"id": "correctness-debug", "verdict": "CLEAR", "evidence": ".harness/reviews/codify-cc-mechanical-ask-correctness-debug-r5.md"}
+  ],
+  "root_causes": [],
+  "escalation_accepts": {"acceptor": "wailuen", "record": ".harness/reviews/accept-codify-cc-mechanical-ask-5.md"}
+}

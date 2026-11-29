@@ -1,0 +1,12 @@
+{
+  "branch": "docs/codify-cc-mechanical-ask",
+  "round": 4,
+  "head": "7640898b6c8980f9f5e3796b93fb53debeee9401",
+  "debug": true,
+  "replan": ".harness/reviews/replan-codify-cc-mechanical-ask-4.md",
+  "expected_reviewers": ["correctness-debug"],
+  "reviewers": [
+    {"id": "correctness-debug", "verdict": "CLEAR", "evidence": ".harness/reviews/codify-cc-mechanical-ask-correctness-debug-r4.md"}
+  ],
+  "root_causes": []
+}
