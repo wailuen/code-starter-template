@@ -1,0 +1,12 @@
+{
+  "branch": "docs/codify-cc-hooks-ask",
+  "round": 5,
+  "head": "e57ae19e20a6a67289fe9d9a7d7a7522734d0b6d",
+  "expected_reviewers": ["correctness-debug", "security-debug"],
+  "reviewers": [
+    {"id": "correctness-debug", "verdict": "NOT_CLEAR", "evidence": ".harness/reviews/codify-cc-hooks-ask-correctness-debug-r5.md"},
+    {"id": "security-debug", "verdict": "NOT_CLEAR", "evidence": ".harness/reviews/codify-cc-hooks-ask-security-debug-r5.md"}
+  ],
+  "root_causes": ["receipt-test-command", "security-r5-finding-1", "security-r5-finding-2"],
+  "escalation_accepts": {"acceptor": "wailuen", "record": ".harness/reviews/accept-codify-cc-hooks-ask-5.md"}
+}

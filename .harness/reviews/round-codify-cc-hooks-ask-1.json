@@ -1,0 +1,12 @@
+{
+  "branch": "docs/codify-cc-hooks-ask",
+  "round": 1,
+  "head": "de71f1a84462322dbd13bdcc8c971e2be206ec17",
+  "expected_reviewers": ["correctness", "security"],
+  "reviewers": [
+    {"id": "correctness", "verdict": "NOT_CLEAR", "evidence": ".harness/reviews/codify-cc-hooks-ask-correctness-r1.md"},
+    {"id": "security", "verdict": "NOT_CLEAR", "evidence": ".harness/reviews/codify-cc-hooks-ask-security-r1.md"}
+  ],
+  "root_causes": ["guard-command-word-detection", "guard-heredoc-parsing", "guard-push-destination-parsing", "guard-stash-action-detection", "guard-limits-text", "enforcement-text-stale", "guard-test-coverage", "guard-refusal-scope", "walk-receipt-after-state",
+    "security-finding-1", "security-finding-2", "security-finding-3", "security-finding-4", "security-finding-5", "security-finding-6", "security-finding-7"]
+}

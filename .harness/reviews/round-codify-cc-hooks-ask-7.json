@@ -1,0 +1,12 @@
+{
+  "branch": "docs/codify-cc-hooks-ask",
+  "round": 7,
+  "head": "6416298af0d4e24ffa0ffdcbb08f486916b466d9",
+  "expected_reviewers": ["correctness-debug", "security-debug"],
+  "reviewers": [
+    {"id": "correctness-debug", "verdict": "NOT_CLEAR", "evidence": ".harness/reviews/codify-cc-hooks-ask-correctness-debug-r7.md"},
+    {"id": "security-debug", "verdict": "NOT_CLEAR", "evidence": ".harness/reviews/codify-cc-hooks-ask-security-debug-r7.md"}
+  ],
+  "root_causes": ["merge-exemption-overrides-project-deny", "security-r7-finding-1"],
+  "escalation_accepts": {"acceptor": "wailuen", "record": ".harness/reviews/accept-codify-cc-hooks-ask-7.md"}
+}
