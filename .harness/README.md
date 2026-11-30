@@ -49,7 +49,9 @@ in `guides/task-delivery.md`.
    even with Codex only: the tools in `bin/` and `lib/` load `.claude/hooks/lib/`. If the
    repository already has a `.claude/settings.json`, keep it rather than copying over it: add
    each entry of the harness file's `permissions.deny` list that the project's own
-   `permissions.deny` list lacks, and leave the rest of the project's file as it was. Do the
+   `permissions.deny` list lacks, and leave the rest of the project's file as it was. If the
+   project's own list already refuses `.env.example`, leave out `Read(!**/.env.example)`: it
+   would make `.env.example` readable again. Do the
    same when you copy a newer harness over an older one. Then check that the file still parses:
    `node -e "JSON.parse(require('fs').readFileSync('.claude/settings.json', 'utf8'))"` prints
    nothing when it does, and an error when it does not.
