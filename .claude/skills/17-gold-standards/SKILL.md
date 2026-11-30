@@ -13,8 +13,8 @@ check can see it.
 them in `.harness/guides/project-profile.md`: the commands in § Commands, the guard scripts in
 § Mechanical checks, the config source in § Configuration, the test infrastructure in § Test
 infrastructure. Where a standard says "**Checked by:**", the check is whatever the profile lists
-for it; if the profile has no such row, the standard is enforced by review only — say so.
-Code snippets are illustrative and shown in more than one language where the idiom differs.
+for it; if the profile lists no project check for it, the standard is enforced by review only —
+say so. Code snippets are illustrative and shown in more than one language where the idiom differs.
 
 Authoritative context: `workspaces/<project>/docs/adr/` for stack decisions (start with the first
 ADR, the system-architecture record) and `workspaces/<project>/specs/` for behavioural contracts.

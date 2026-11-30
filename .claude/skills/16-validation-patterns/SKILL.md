@@ -43,8 +43,10 @@ The inventory is the project profile, not this file:
   generated-file drift) plus the harness's own checks (`node .harness/bin/check-adapters.mjs`,
   `node --test ".harness/tests/*.mjs"`).
 
-Anything not listed there is enforced by review only — say so rather than implying a tool
-checked it. A row still marked `<unset>` is not a gate yet; do not cite it as one.
+A project standard with no check listed there is enforced by review only — say so rather than
+implying a tool checked it. The harness's own tools that phases run, such as
+`.harness/bin/check-codify-allowlist.mjs`, are not listed there. A row still marked `<unset>`
+is not a gate yet; do not cite it as one.
 
 When citing a gate, cite the exact command from the profile and its falsifying result. The
 shape every project should be able to fill in:
