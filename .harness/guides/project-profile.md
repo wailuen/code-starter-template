@@ -98,9 +98,10 @@ note below it, to find the project checks that run as tools.
 | Check | Command | What a failure means |
 | --- | --- | --- |
 | Harness adapters match the manifest | `node .harness/bin/check-adapters.mjs` | A generated Claude/Codex adapter file drifted from `.harness/manifest.json`. |
-| Harness self-tests | `node --test ".harness/tests/*.mjs"` | A harness tool regressed. |
+| Harness self-tests | `node --test ".harness/tests/*.mjs"` | A harness tool regressed, or `.claude/settings.json` does not parse, has no `permissions.deny` list or lacks a harness deny entry. |
 | Secret scan | `<unset>` | A secret value is in the tree or in a saved review report; also run on reports before committing them (task-delivery § Review protocol and circuit breaker). |
 
 Not a runnable check, so not in the table: in Claude Code, `.claude/settings.json` denies some
 `.env` file access (`.claude/rules/security.md` § Enforcement describes it; the settings file
-is the exact list).
+is the exact list). The self-tests check the file's contents, not whether Claude Code applies
+them.
