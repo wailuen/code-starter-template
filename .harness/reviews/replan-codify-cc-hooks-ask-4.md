@@ -10,10 +10,8 @@ Round 3 (head ff0fee0): correctness NOT_CLEAR, security CLEAR with notes.
   have a read-deny setting.
 - `readme-tool-call-scope`, `profile-inventory-wording`: "the only check" and the profile's
   "anything not listed is review only" conflict with the deny note.
-- `security-finding-2`, `security-r2-finding-6` (r3, low): commit b81e933's body states a Bash
-  coverage claim later found wrong, and lists what the removed hook missed.
-- `security-r3-finding-1`: the backlog item names `--no-verify` as the only way to skip a
-  `pre-push` hook; there is another.
+- `security-finding-2`, `security-r2-finding-6` (r3, low) and `security-r3-finding-1`: details
+  private, `GHSA-77xj-8m83-58cj`.
 
 ## Mechanism of non-convergence
 

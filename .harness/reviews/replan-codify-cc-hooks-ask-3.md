@@ -2,16 +2,15 @@
 
 ## Open findings
 
-Round 2 (head b81e933): `security-finding-2` recurred. The rule text said the `.env` deny refuses
-Bash commands that name the file directly; a walk showed several such commands still read it.
-Other round 2 findings: a session started in a subfolder does not load the project settings
-(`correctness-env-deny-gap-1`); the outside-folder coverage reads as complete
-(`deny-limits-wording`, `security-r2-finding-3`); the deny also covers Write and Edit, unstated
-(`security-r2-finding-4`); the README Hooks line contradicts itself
-(`readme-not-included-contradiction`, `security-r2-finding-5`); the backlog item overstates a
-`pre-push` hook and describes the removed hook's misses (`backlog-fix-claims`,
-`security-r2-finding-6`); the profile row has no runnable command (`profile-row-not-a-command`);
+Round 2 (head b81e933) correctness findings: a session started in a subfolder does not load the
+project settings (`correctness-env-deny-gap-1`); the outside-folder coverage reads as complete
+(`deny-limits-wording`); the README Hooks line contradicts itself
+(`readme-not-included-contradiction`); the backlog item overstates a `pre-push` hook
+(`backlog-fix-claims`); the profile row has no runnable command (`profile-row-not-a-command`);
 the commit-body walk could not tell the two rule groups apart (`walk-receipt-discrimination`).
+Security findings `security-finding-2` (recurred), `security-r2-finding-3`,
+`security-r2-finding-4`, `security-r2-finding-5` and `security-r2-finding-6`: details private,
+`GHSA-77xj-8m83-58cj`.
 
 ## Mechanism of non-convergence
 
