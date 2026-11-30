@@ -1,0 +1,13 @@
+{
+  "branch": "docs/codify-cc-hooks-ask",
+  "round": 4,
+  "head": "a15e9a768bb8d95a8c4cff92b57a2e177fa0dfec",
+  "debug": true,
+  "replan": ".harness/reviews/replan-codify-cc-hooks-ask-4.md",
+  "expected_reviewers": ["correctness-debug", "security-debug"],
+  "reviewers": [
+    {"id": "correctness-debug", "verdict": "NOT_CLEAR", "evidence": ".harness/reviews/codify-cc-hooks-ask-correctness-debug-r4.md"},
+    {"id": "security-debug", "verdict": "NOT_CLEAR", "evidence": ".harness/reviews/codify-cc-hooks-ask-security-debug-r4.md"}
+  ],
+  "root_causes": ["deny-limits-wording", "bash-refusal-count", "readme-rule-count", "readme-enforcement-section-claim", "profile-inventory-wording", "walk-receipt-units", "security-r4-finding-1"]
+}
