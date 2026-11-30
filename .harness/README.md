@@ -45,8 +45,14 @@ in `guides/task-delivery.md`.
 ## Starting a new project
 
 1. Copy `.claude/`, `.harness/` and the `.gitignore` entries into the new repository (and
-   `AGENTS.md` if you use Codex — then generate the Codex files with step 5). Keep `.claude/` even with Codex
-   only: the tools in `bin/` and `lib/` load `.claude/hooks/lib/`.
+   `AGENTS.md` if you use Codex — then generate the Codex files with step 5). Keep `.claude/`
+   even with Codex only: the tools in `bin/` and `lib/` load `.claude/hooks/lib/`. If the
+   repository already has a `.claude/settings.json`, keep it rather than copying over it: add
+   each entry of the harness file's `permissions.deny` list that the project's own
+   `permissions.deny` list lacks, and leave the rest of the project's file as it was. Do the
+   same when you copy a newer harness over an older one. Then check that the file still parses:
+   `node -e "JSON.parse(require('fs').readFileSync('.claude/settings.json', 'utf8'))"` prints
+   nothing when it does, and an error when it does not.
 2. Fill in `guides/project-profile.md` — language, source/test roots, and the commands for
    lint, type check, the three test tiers, local CI parity and build. `/analyze` proposes
    values once the stack is chosen; rules and roles read every concrete command from there.
