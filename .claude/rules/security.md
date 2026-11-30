@@ -184,7 +184,15 @@ A security exception requires the user's written approval — a named person, re
 
 ## Enforcement
 
-No hook checks the rules above automatically. Catching a violation depends on the agent
-applying the rule and on code review. Any project guard scripts that do enforce part of this
-rule (secret scanning, forbidden-import checks) are listed in
-`.harness/guides/project-profile.md` § Mechanical checks.
+In Claude Code, `.claude/settings.json` denies the Read, Write and Edit tools on `.env` files:
+`.env`, `.env.*` and `.envrc` in the project, with `.env.example` left readable, and the common
+`.env` names in other folders, such as sibling worktrees. The file itself is the exact list. The
+names also match folders, so it can refuse files inside a folder with one of those names, such
+as a Python virtual environment folder named `.env`. It is a guardrail, not a security boundary:
+a session started in a subfolder of the project does not load it; it does not cover Bash (Claude
+Code refuses some commands that read the file, such as `cat .env`, but other commands still read
+it); and it does not cover other secret files such as keys or cloud credentials.
+
+No hook checks the rules above. Catching a violation depends on the agent applying the rule and
+on code review. Any project guard scripts that do enforce part of this rule (secret scanning,
+forbidden-import checks) are listed in `.harness/guides/project-profile.md` § Mechanical checks.

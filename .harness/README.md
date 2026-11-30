@@ -45,8 +45,16 @@ in `guides/task-delivery.md`.
 ## Starting a new project
 
 1. Copy `.claude/`, `.harness/` and the `.gitignore` entries into the new repository (and
-   `AGENTS.md` if you use Codex — then generate the Codex files with step 5). Keep `.claude/` even with Codex
-   only: the tools in `bin/` and `lib/` load `.claude/hooks/lib/`.
+   `AGENTS.md` if you use Codex — then generate the Codex files with step 5). Keep `.claude/`
+   even with Codex only: the tools in `bin/` and `lib/` load `.claude/hooks/lib/`. If the
+   repository already has a `.claude/settings.json`, keep it rather than copying over it: add
+   each entry of the harness file's `permissions.deny` list that the project's own
+   `permissions.deny` list lacks, and leave the rest of the project's file as it was. If the
+   project's own list already refuses `.env.example`, leave out `Read(!**/.env.example)`: it
+   would make `.env.example` readable again. Do the
+   same when you copy a newer harness over an older one. Then check that the file still parses:
+   `node -e "JSON.parse(require('fs').readFileSync('.claude/settings.json', 'utf8'))"` prints
+   nothing when it does, and an error when it does not.
 2. Fill in `guides/project-profile.md` — language, source/test roots, and the commands for
    lint, type check, the three test tiers, local CI parity and build. `/analyze` proposes
    values once the stack is chosen; rules and roles read every concrete command from there.
@@ -103,11 +111,12 @@ to CommonJS so a project-level `"type": "module"` cannot change how Node loads t
 The harness deliberately ships without the following; a project that needs one adds it and
 records it in `guides/project-profile.md` § Mechanical checks:
 
-- **Hooks.** No `.claude/settings.json` hooks or Codex hooks are configured, so no rule is
-  enforced mechanically at tool-call time. Every rule's Enforcement section says what review
-  has to catch instead. Reviewer launch rows in `.claude/learning/dispatch-reconcile/` are
-  therefore not written automatically; the convergence checker treats a missing live ledger
-  as advisory and relies on the committed ledger.
+- **Hooks.** No `.claude/settings.json` hooks or Codex hooks are configured. `.claude/settings.json`
+  holds only permission rules that deny some `.env` file access in Claude Code
+  (`.claude/rules/security.md` § Enforcement). Where a rule has an Enforcement section, it says
+  what review has to catch. No hook writes reviewer launch rows in
+  `.claude/learning/dispatch-reconcile/`, so the convergence checker treats a missing live
+  ledger as advisory and relies on the committed ledger.
 - **A database test runner.** How a throwaway test database or service is provisioned is
   stack-specific and lives in the project's own test tooling.
 - **Multi-repo or upstream sync, telemetry, multi-operator coordination.** The harness assumes
