@@ -44,7 +44,7 @@ The inventory is the project profile, not this file:
   `node --test ".harness/tests/*.mjs"`).
 
 A project standard with no check listed there is enforced by review only — say so rather than
-implying a tool checked it. The harness's own tools that phases run, such as
+implying a tool checked it. Other harness tools that phases run, such as
 `.harness/bin/check-codify-allowlist.mjs`, are not listed there. A row still marked `<unset>`
 is not a gate yet; do not cite it as one.
 
