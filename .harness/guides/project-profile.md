@@ -104,4 +104,4 @@ note below it, to find the project checks that run as tools.
 Not a runnable check, so not in the table: in Claude Code, `.claude/settings.json` denies some
 `.env` file access (`.claude/rules/security.md` § Enforcement describes it; the settings file
 is the exact list). The self-tests check the file's contents, not whether Claude Code applies
-them.
+them; `.harness/README.md` § Starting a new project, step 3, has a live check for that.

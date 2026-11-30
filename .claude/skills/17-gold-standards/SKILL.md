@@ -270,7 +270,8 @@ delete it rather than leaving it half-wired.
 - [ ] Every query parameterized
 - [ ] Expected negatives are typed values, consumed exhaustively
 - [ ] No ad-hoc prints; no secrets or PII in log fields
-- [ ] No config or model-name literals; new env vars added to `.env.example`
+- [ ] No config or model-name literals; new env vars added to `.env.example` (by hand where
+      the project's settings refuse that file)
 - [ ] New catalogue entries (e.g. table classifications) decided, with explicit per-item details
 - [ ] New entry points establish their own security context and use the database-access module
 - [ ] Schema changes are new ordered migrations
