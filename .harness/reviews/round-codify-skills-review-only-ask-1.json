@@ -1,0 +1,10 @@
+{
+  "branch": "docs/codify-skills-review-only-ask",
+  "round": 1,
+  "head": "2b04866179c0f289eebef46eba8237b0491e694a",
+  "expected_reviewers": ["correctness"],
+  "reviewers": [
+    {"id": "correctness", "verdict": "NOT_CLEAR", "evidence": ".harness/reviews/codify-skills-review-only-ask-correctness-r1.md"}
+  ],
+  "root_causes": ["harness-tools-overgeneralized"]
+}

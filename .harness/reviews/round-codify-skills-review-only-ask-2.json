@@ -1,0 +1,10 @@
+{
+  "branch": "docs/codify-skills-review-only-ask",
+  "round": 2,
+  "head": "952ae2e3b5c72c1e5b7270a524eab09354571bbf",
+  "expected_reviewers": ["correctness"],
+  "reviewers": [
+    {"id": "correctness", "verdict": "CLEAR", "evidence": ".harness/reviews/codify-skills-review-only-ask-correctness-r2.md"}
+  ],
+  "root_causes": []
+}
