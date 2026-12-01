@@ -11,8 +11,7 @@ three-round cap is spent, so this is the single debug round (`"debug": true`, le
   teardown runs unconditionally and that agents stop nothing.
 - case2-confirmation-unrecorded, sec-own-orphan-cleanup-scope: no flow records the confirmation
   case 2 rests on, and the confirmation need not be informed.
-- sec-own-indirect-container: the container check did not cover agent-reported tasks or containers
-  that start later.
+- sec-own-indirect-container: details private (security advisory).
 - taskstop-output-claim-unobserved: "TaskStop prints the command" had no recorded observation.
 
 ## Mechanism of non-convergence

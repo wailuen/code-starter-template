@@ -13,10 +13,9 @@ spent, so this is the single debug round (`"debug": true`, lenses `correctness-d
   `/worktree` uses the remote name.
 - test-infra-teardown-conflict: Rule 10 did not say how the profile's test provisioning and
   clean-up relate to it.
-- sec-r3-attached-compose-stops-shared-service: the "attached compose" instruction could stop a
-  shared service another session started.
-- sec-r3-label-blind-below-row, sec-r3-accented-repo-silent-miss, sec-r3-tmpfs-data-lost-on-stop,
-  sec-r3-cmdline-unanchored-match.
+- sec-r3-attached-compose-stops-shared-service, sec-r3-label-blind-below-row,
+  sec-r3-accented-repo-silent-miss, sec-r3-tmpfs-data-lost-on-stop, sec-r3-cmdline-unanchored-match:
+  details private (security advisory).
 
 ## Mechanism of non-convergence
 
