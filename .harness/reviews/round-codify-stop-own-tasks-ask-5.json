@@ -1,0 +1,27 @@
+{
+  "branch": "docs/codify-stop-own-tasks-ask",
+  "round": 5,
+  "head": "1e9dc12cf080c91cfb1fec5137365c52f4302df9",
+  "expected_reviewers": [
+    "correctness",
+    "security"
+  ],
+  "reviewers": [
+    {
+      "id": "correctness",
+      "verdict": "CLEAR",
+      "evidence": ".harness/reviews/codify-stop-own-tasks-ask-correctness-r5.md"
+    },
+    {
+      "id": "security",
+      "verdict": "CLEAR",
+      "evidence": ".harness/reviews/codify-stop-own-tasks-ask-security-r5.md"
+    }
+  ],
+  "root_causes": [],
+  "escalation_accepts": {
+    "acceptor": "wailuen",
+    "record": ".harness/reviews/accept-codify-stop-own-tasks-ask-5.md"
+  },
+  "replan": ".harness/reviews/replan-codify-stop-own-tasks-ask-5.md"
+}

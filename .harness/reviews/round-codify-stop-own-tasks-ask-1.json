@@ -1,0 +1,12 @@
+{
+  "branch": "docs/codify-stop-own-tasks-ask",
+  "round": 1,
+  "head": "158621c35b43a6057547cc03d1da3b30ecf2f241",
+  "expected_reviewers": ["correctness", "security"],
+  "reviewers": [
+    {"id": "correctness", "verdict": "NOT_CLEAR", "evidence": ".harness/reviews/codify-stop-own-tasks-ask-correctness-r1.md"},
+    {"id": "security", "verdict": "NOT_CLEAR", "evidence": ".harness/reviews/codify-stop-own-tasks-ask-security-r1.md"}
+  ],
+  "root_causes": ["taskstop-scope-overclaim", "wrapup-rule10-paragraph-ref", "issue-ref-not-portable", "rule10-not-loaded-for-prototype-preview", "needs-user-list-completeness", "test-provisioning-detached-start",
+    "sec-own-report-no-command", "sec-own-canonical-list-drift", "sec-own-pid-search-invite", "sec-own-codex-wrapup-carveout", "sec-own-container-question-warning"]
+}
