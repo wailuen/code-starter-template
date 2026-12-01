@@ -1,0 +1,11 @@
+{
+  "branch": "docs/codify-adoption-update-ask",
+  "round": 1,
+  "head": "9a635c478d97eb2bfedbf23102a44283da49e4e6",
+  "expected_reviewers": ["correctness", "security"],
+  "reviewers": [
+    {"id": "correctness", "verdict": "NOT_CLEAR", "evidence": ".harness/reviews/codify-adoption-update-ask-correctness-r1.md"},
+    {"id": "security", "verdict": "NOT_CLEAR", "evidence": ".harness/reviews/codify-adoption-update-ask-security-r1.md"}
+  ],
+  "root_causes": ["update-catch-all-overwrites-project-edits", "security-finding-1"]
+}
