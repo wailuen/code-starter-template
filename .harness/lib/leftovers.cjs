@@ -1,37 +1,35 @@
 "use strict";
 
 // Pure helpers for `.harness/bin/find-leftovers.mjs`, which LISTS this project's long-running
-// processes and containers left from earlier sessions and changes nothing
-// (`.claude/rules/worktree-isolation.md` Rule 10). Kept free of I/O so the tests can feed them
-// fixed `ps`, `lsof` and `docker` output.
+// processes and containers and changes nothing (`.claude/rules/worktree-isolation.md` Rule 10).
+// Kept free of I/O so the tests can feed them fixed `ps`, `lsof` and `launchctl` output.
+//
+// What may be OFFERED for a stop is decided from the process tree, never from names alone: a
+// process is offered only when it is the top of its tree or below one, that top has lost the
+// process that started it (its parent is the system's process starter), no process anywhere in
+// that tree has a terminal, and the system does not manage that top. Everything else that
+// matches is INFORMATION, with the reason. Names (sessions, terminal hosts, editors, interactive
+// shells) only move a process from offered to information; they never hide one.
 
 const path = require("node:path");
 
-// `ps -wwAo pid=,ppid=,etime=,command=` → [{ pid, ppid, etime, command }]
-function parsePs(text) {
-  const out = [];
+// `ps -wwAo pid=,ppid=,tty=,lstart=,ucomm=` → Map pid → { pid, ppid, tty, started, program }.
+// `lstart` is five words ("Tue  1 Dec 17:30:06 2026"); `ucomm` (which a process cannot rename)
+// is last and may hold spaces. The start time keeps `ps`'s own spacing.
+function parseSnapshot(text) {
+  const out = new Map();
   for (const line of String(text).split("\n")) {
-    const m = /^\s*(\d+)\s+(\d+)\s+(\S+)\s+(.*)$/.exec(line);
-    if (m) out.push({ pid: Number(m[1]), ppid: Number(m[2]), etime: m[3], command: m[4] });
+    const m = /^\s*(\d+)\s+(\d+)\s+(\S+)\s+(\S+\s+\S+\s+\S+\s+\S+\s+\S+)\s+(.*\S)\s*$/.exec(line);
+    if (m) out.set(Number(m[1]), { pid: Number(m[1]), ppid: Number(m[2]), tty: m[3], started: m[4], program: m[5] });
   }
   return out;
 }
 
-// `ps -Ao pid=,comm=` → Map pid → executable path as `ps` prints it
-function parseComm(text) {
+// `ps -wwAo pid=,command=` → Map pid → command. Used only to match paths; never printed.
+function parseCommands(text) {
   const out = new Map();
   for (const line of String(text).split("\n")) {
-    const m = /^\s*(\d+)\s+(.*\S)\s*$/.exec(line);
-    if (m) out.set(Number(m[1]), m[2]);
-  }
-  return out;
-}
-
-// `ps -Ao pid=,lstart=` → Map pid → start time ("Mon Dec  1 10:00:00 2026")
-function parseLstart(text) {
-  const out = new Map();
-  for (const line of String(text).split("\n")) {
-    const m = /^\s*(\d+)\s+(.*\S)\s*$/.exec(line);
+    const m = /^\s*(\d+)\s+(.*)$/.exec(line);
     if (m) out.set(Number(m[1]), m[2]);
   }
   return out;
@@ -52,146 +50,136 @@ function parseLsofFields(text) {
   return out;
 }
 
-// Best-effort removal of secrets from a command line before it is printed. It keeps the program,
-// option names, numbers, paths and plain words that follow no option, and replaces everything
-// else: any option's value (`--key v`, `--key=v`, `-pv`), any `NAME=value`, a URL's user part
-// and query, a word after an authorization word (`Bearer v`), and anything holding quotes or
-// braces. A secret given as a plain word with no option before it still shows: an agent checks
-// a command before copying it anywhere (`.claude/rules/security.md` § MUST NOT). Known gaps: numbers
-// and paths after an option (a PIN, a secret in a file path), the later words of a value that has
-// spaces, and a URL password holding "/" or "#".
-const AUTH_WORD = /^(bearer|basic|token|authorization:?|auth:?|pass(word)?:?)$/i;
-const SAFE_VALUE = /^(\d+(\.\d+)*|\.{0,2}\/\S*|~\/\S*)$/; // numbers, dotted numbers, paths
-function scrubUrl(word) {
-  return word.replace(/^([a-z][a-z0-9+.-]*:\/\/)[^/?#]*@/i, "$1***@").replace(/\?.*$/, "?***");
-}
-function scrubCommand(command) {
-  const words = String(command).trim().split(/\s+/);
-  const out = [];
-  let afterOption = false;
-  let afterAuth = false;
-  for (let i = 0; i < words.length; i++) {
-    let w = words[i];
-    const wasAfterOption = afterOption;
-    const wasAfterAuth = afterAuth;
-    afterOption = false;
-    afterAuth = AUTH_WORD.test(w);
-    if (/^[a-z][a-z0-9+.-]*:\/\//i.test(w)) { out.push(wasAfterOption ? "***" : scrubUrl(w)); continue; }
-    if (/^--[^=]+=/.test(w)) { out.push(w.replace(/=.*$/, "=***")); continue; }
-    if (/^--[^=]+$/.test(w)) { out.push(w); afterOption = true; continue; }
-    if (/^-[^-]/.test(w)) {
-      out.push(w.length > 2 ? w.slice(0, 2) + "***" : w);
-      afterOption = true;
-      continue;
-    }
-    if (/^[A-Za-z_][A-Za-z0-9_.]*=/.test(w)) { out.push(w.replace(/=.*$/, "=***")); continue; }
-    if (wasAfterAuth) { out.push("***"); continue; }
-    if (wasAfterOption) { out.push(SAFE_VALUE.test(w) ? w : "***"); continue; }
-    if (/["'{}\[\]]/.test(w)) { out.push("***"); continue; }
-    out.push(w);
+// `launchctl list` → Set of pids the system manages (macOS)
+function parseLaunchctl(text) {
+  const out = new Set();
+  for (const line of String(text).split("\n")) {
+    const m = /^\s*(\d+)\s/.exec(line);
+    if (m) out.add(Number(m[1]));
   }
-  return out.join(" ");
+  return out;
 }
 
-// Is a folder one of the roots or inside one?
-function insideRoots(p, roots) {
-  return roots.some((r) => p === r || p.startsWith(r + "/"));
+function hasTerminal(tty) {
+  return !!tty && !/^(\?\??|-)$/.test(tty);
 }
 
-// Does the command line name a path inside the main checkout or the sibling worktree folder?
-function commandNamesTree(command, roots) {
+// Which root does a folder lie in, or a command name? Returns the root or null.
+function rootFor(p, roots) {
+  return roots.find((r) => p === r || p.startsWith(r + "/")) || null;
+}
+function commandRoot(command, roots) {
   for (const r of roots) {
     let at = command.indexOf(r);
     while (at >= 0) {
       const next = command[at + r.length];
-      if (next === undefined || next === "/" || /\s|["']/.test(next)) return true;
+      if (next === undefined || next === "/" || /\s|["']/.test(next)) return r;
       at = command.indexOf(r, at + 1);
     }
   }
-  return false;
+  return null;
 }
 
-// What kind of program is it? Sessions, terminal hosts, editors and interactive shells are never
-// offered for a stop (Rule 10, "Asking to stop"), so they are not listed. Sessions are recognised
-// by their program or a known install path, never by a folder name alone.
+// Kinds that are never offered (Rule 10, "Asking to stop"). Used only to move a process to
+// information; a kind this misses is still protected by the tree and terminal checks.
 const SESSION_PROGRAM = /^(claude|codex)$/i;
-const SESSION_PATH = /\/claude\/versions\/|@anthropic-ai\/claude-code(\/|$)|\/Claude\.app\/Contents\/|@openai\/codex(\/|$)/i;
+const SESSION_PATH = /\/claude\/versions\/|@anthropic-ai\/claude-code|\/Claude\.app\/Contents\/|@openai\/codex/i;
 const NEVER_OFFER = new Set(["tmux", "screen", "code", "cursor", "windsurf", "vim", "nvim", "vi", "emacs", "nano", "subl", "zed", "idea", "webstorm", "pycharm", "login", "sshd", "ssh", "zellij", "wezterm", "wezterm-gui", "kitty", "alacritty", "ghostty", "mosh-server", "abduco", "dtach"]);
-const EDITOR_APP = /\/(Visual Studio Code|Cursor|Windsurf|Zed|Sublime Text|IntelliJ IDEA[^/]*|WebStorm|PyCharm[^/]*|Emacs|MacVim)\.app\//i;
 const SHELLS = new Set(["sh", "bash", "zsh", "fish", "dash", "ksh", "tcsh", "csh", "pwsh", "nu"]);
-function isSession(exe, command) {
+function protectedKind(program, command) {
+  const prog = path.basename(String(program)).toLowerCase().replace(/^-/, "");
   const words = String(command).trim().split(/\s+/);
-  if (SESSION_PROGRAM.test(path.basename(exe)) || SESSION_PROGRAM.test(path.basename(words[0] || ""))) return true;
-  return SESSION_PATH.test(exe) || words.some((w) => SESSION_PATH.test(w));
-}
-// A shell is interactive when it runs no command (`-c`, also inside a flag group such as `-lc`)
-// and no script (any argument that is not an option).
-function isInteractiveShell(exe, command) {
-  if (!SHELLS.has(path.basename(exe).replace(/^-/, "").toLowerCase())) return false;
-  const args = String(command).trim().split(/\s+/).slice(1);
-  return args.every((a) => /^-/.test(a) && !/^-[A-Za-z]*c[A-Za-z]*$/.test(a));
-}
-function neverOffered(exe, command) {
-  if (isSession(exe, command)) return true;
-  if (NEVER_OFFER.has(path.basename(exe).toLowerCase().replace(/:.*$/, ""))) return true;
-  if (NEVER_OFFER.has(path.basename(String(command).split(/\s+/)[0] || "").toLowerCase().replace(/:.*$/, ""))) return true;
-  if (EDITOR_APP.test(exe) || EDITOR_APP.test(String(command).split(/\s+/)[0] || "")) return true;
-  return isInteractiveShell(exe, command);
+  if (SESSION_PROGRAM.test(prog) || SESSION_PROGRAM.test(path.basename(words[0] || "")) || SESSION_PROGRAM.test(path.basename(words[1] || "")) || words.some((w) => SESSION_PATH.test(w)))
+    return "a Claude Code or Codex session";
+  if (NEVER_OFFER.has(prog)) return "a terminal host or editor";
+  if (SHELLS.has(prog) && words.slice(1).every((w) => /^-/.test(w) && !/^-[A-Za-z]*c[A-Za-z]*$/.test(w))) return "an interactive shell";
+  return null;
 }
 
-// The processes to list. A process is listed when its command line names a path inside the main
-// checkout or the sibling worktree folder, or its working folder is inside them, or it listens on
-// a port the project profile names (marked as a port match only: it may be another project's).
-// Never listed: this script and its ancestors, and any session, terminal host, editor or
-// interactive shell. A process started by a running Claude Code or Codex session is listed
-// separately as `underSession` (it may be that session's task; Rule 10 never offers it).
-function pickProcesses({ procs, comm, listeners, cwds, lstart = new Map(), main, wt, extraRoots = [], ports = [], selfPid }) {
-  const byPid = new Map(procs.map((p) => [p.pid, p]));
-  const ancestors = new Set([selfPid]);
-  for (let p = selfPid; byPid.has(p); ) {
-    const parent = byPid.get(p).ppid;
-    if (!parent || ancestors.has(parent)) break;
-    ancestors.add(parent);
+// Is this pid the system's process starter? pid 1 everywhere; on Linux also a per-user
+// `systemd --user` manager, which adopts orphans of a desktop session.
+function isStarter(pid, snap, commands) {
+  if (pid === 1) return true;
+  const p = snap.get(pid);
+  return !!p && p.program === "systemd" && /\s--user(\s|$)/.test(commands.get(pid) || "");
+}
+
+// Classify every process that matches this project. Returns { offered, information }.
+// mainRoots / wtRoots: the main checkout and the sibling worktree folder, each with its aliases.
+// managed: Set of pids the system manages, or null when that could not be checked.
+function classify({ snap, commands, cwds, listeners, mainRoots, wtRoots, ports = [], selfPid, managed }) {
+  const roots = [...mainRoots, ...wtRoots];
+  const label = (r) => (mainRoots.includes(r) ? "main checkout" : "worktree folder");
+  const children = new Map();
+  for (const p of snap.values()) {
+    if (!children.has(p.ppid)) children.set(p.ppid, []);
+    children.get(p.ppid).push(p.pid);
+  }
+  const ancestorsOfSelf = new Set([selfPid]);
+  for (let p = selfPid; snap.has(p); ) {
+    const parent = snap.get(p).ppid;
+    if (!parent || ancestorsOfSelf.has(parent)) break;
+    ancestorsOfSelf.add(parent);
     p = parent;
   }
-  const roots = [main, wt, ...extraRoots].filter(Boolean);
-  const sessionAncestor = (pid) => {
+  const subtree = (top) => {
+    const out = [];
+    const stack = [top];
     const seen = new Set();
-    for (let p = byPid.get(pid)?.ppid; p && byPid.has(p) && !seen.has(p); p = byPid.get(p).ppid) {
-      seen.add(p);
-      if (isSession(comm.get(p) || "", byPid.get(p).command)) return p;
+    while (stack.length) {
+      const x = stack.pop();
+      if (seen.has(x)) continue;
+      seen.add(x);
+      out.push(x);
+      for (const c of children.get(x) || []) stack.push(c);
     }
-    return null;
+    return out;
   };
-  const out = [];
-  for (const p of procs) {
-    if (ancestors.has(p.pid)) continue;
-    const exe = comm.get(p.pid) || p.command.split(/\s+/)[0];
-    if (neverOffered(exe, p.command)) continue;
-    const listening = listeners.get(p.pid) || [];
-    const listenPorts = [...new Set(listening.map((n) => n.slice(n.lastIndexOf(":") + 1)))];
+  const offered = [];
+  const information = [];
+  for (const p of snap.values()) {
+    if (ancestorsOfSelf.has(p.pid)) continue;
+    const command = commands.get(p.pid) || "";
     const cwd = (cwds.get(p.pid) || [])[0] || "";
-    const why = [];
-    if (commandNamesTree(p.command, roots)) why.push("command line names this project's folders");
-    if (cwd && insideRoots(cwd, roots)) why.push("runs in this project's folders");
+    const listenPorts = [...new Set((listeners.get(p.pid) || []).map((n) => n.slice(n.lastIndexOf(":") + 1)))];
+    const byFolder = cwd ? rootFor(cwd, roots) : null;
+    const byCommand = commandRoot(command, roots);
     const portHits = listenPorts.filter((x) => ports.includes(x));
-    if (!why.length && portHits.length) why.push(`listens on a port the project profile names (${portHits.join(", ")}); may be another project's`);
-    if (!why.length) continue;
-    if (/^(docker|podman|kubectl|nerdctl|docker-compose|podman-compose)$/.test(path.basename(exe)))
-      why.push("runs a container tool: stopping it can stop containers (Rule 10's container warnings apply)");
-    const session = sessionAncestor(p.pid);
-    out.push({
-      pid: p.pid,
-      started: lstart.get(p.pid) || "unknown",
-      etime: p.etime,
-      folder: cwd || "unknown",
-      ports: listenPorts,
-      command: scrubCommand(p.command),
-      why,
-      underSession: session,
-    });
+    if (!byFolder && !byCommand && !portHits.length) continue;
+    const where = byFolder ? `runs in the ${label(byFolder)}` : byCommand ? `its command names the ${label(byCommand)}` : `listens on a port the project profile names (${portHits.join(", ")})`;
+    const item = { pid: p.pid, started: p.started, program: p.program, where, ports: listenPorts, parent: { pid: p.ppid, program: snap.get(p.ppid)?.program || "unknown" } };
+    let reason = null;
+    if (!byFolder && !byCommand) reason = "port match only; may be another project's";
+    // Walk up to the tree top: the ancestor whose parent is the starter.
+    let top = p.pid;
+    const walked = new Set();
+    while (!reason) {
+      const cur = snap.get(top);
+      if (isStarter(cur.ppid, snap, commands)) break;
+      if (!snap.has(cur.ppid) || walked.has(cur.ppid)) { reason = `its parent ${cur.ppid} could not be read`; break; }
+      walked.add(top);
+      top = cur.ppid;
+    }
+    if (!reason && top !== p.pid) {
+      const t = snap.get(top);
+      if (!rootFor((cwds.get(top) || [])[0] || "", roots) && !commandRoot(commands.get(top) || "", roots))
+        reason = `started under process ${top} (${t.program}), which is not this project's`;
+    }
+    if (!reason) {
+      const tree = subtree(top);
+      item.top = top;
+      item.below = subtree(p.pid).length - 1;
+      const withTerminal = tree.find((x) => hasTerminal(snap.get(x).tty));
+      const kind = tree.map((x) => ({ x, k: protectedKind(snap.get(x).program, commands.get(x) || "") })).find((e) => e.k);
+      if (withTerminal !== undefined) reason = `a process in its tree (${withTerminal}) has a terminal, so it may be in use`;
+      else if (kind) reason = `a process in its tree (${kind.x}) is ${kind.k}`;
+      else if (managed === null) reason = "whether the system manages it could not be checked";
+      else if (managed.has(top)) reason = "the system manages it";
+    }
+    if (reason) information.push({ ...item, offer: false, reason });
+    else offered.push({ ...item, offer: true });
   }
-  return out;
+  return { offered, information };
 }
 
 // The project profile's "Long-running processes" row → { ports, composeProject, label } or null
@@ -207,4 +195,4 @@ function parseProfileRow(profileText) {
   return { ports, composeProject, label };
 }
 
-module.exports = { parsePs, parseComm, parseLstart, parseLsofFields, scrubCommand, commandNamesTree, neverOffered, pickProcesses, parseProfileRow };
+module.exports = { parseSnapshot, parseCommands, parseLsofFields, parseLaunchctl, hasTerminal, protectedKind, isStarter, classify, parseProfileRow };

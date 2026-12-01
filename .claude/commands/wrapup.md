@@ -45,12 +45,11 @@ under Open questions whether to deploy. Do not deploy just because the session i
 `.claude/rules/worktree-isolation.md` Rule 10; read it before stopping one. Name anything left
 running on purpose under In-flight state, with its task id, command (secrets replaced) and
 folder, and any server you asked the user to start (no task id; give its address). Then run
-`node .harness/bin/find-leftovers.mjs`, which only lists: put each process or container it lists
-that this session did not start under Open questions (what it is, when it started, its folder),
-say it may belong to a session still running, give your recommendation, and stop one only on the
-user's answer (Rule 10). Items Rule 10 § Asking to stop never offers, port-only matches and its
-section of processes started by a running session are information only, as is what it could not
-check. Check each command for secrets before writing it down: the script's scrub is best-effort.
+`node .harness/bin/find-leftovers.mjs`, which only lists: put each process it lists under
+"Offered", and each container, under Open questions (process id or container name, start time,
+program, which project folder it matched), say it may belong to a session still running, give
+your recommendation, and stop one only on the user's answer (Rule 10). Its "Information only"
+items and what it could not check are information, with no question. It prints no command lines.
 
 **Lessons:** run `/learn`. If it reports open lessons and the moment is right
 (`.harness/phases/codify.md` § When it runs — the right moment and what counts), run

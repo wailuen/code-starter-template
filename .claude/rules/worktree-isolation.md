@@ -300,8 +300,10 @@ not covered by this rule: they run as `.harness/guides/task-delivery.md` and
 `.harness/rules/autonomous-execution.md` § What needs the user exactly as before this rule existed. The profile's "Start the app locally" command is not a test
 step, so a server it starts is covered by this rule. Leftovers from earlier sessions are found
 only with `node .harness/bin/find-leftovers.mjs`, which lists this project's processes and
-containers and changes nothing. It cannot tell an abandoned one from one another session or the
-user is still using, so stopping anything it lists needs the user. Do not improvise another
+containers and changes nothing. It offers a process only when the process that started its
+tree has ended and nothing in that tree has a terminal; it shows the rest as information. It still
+cannot tell an abandoned process from one someone is using, so stopping anything it lists needs
+the user. Do not improvise another
 search from `ps`, `lsof` or a port.
 
 **Starting (Claude Code).** Start a long-running process with the Bash tool's background option
@@ -368,11 +370,12 @@ be using it, that stopping can delete data in it, and that removing it (`docker 
 `docker rm`) deletes everything stored inside it. A PID comes only from the user, or from a
 search the user asked for after you explained it: give its start time, folder and full command
 and say it may belong to another session still running. A process
-`node .harness/bin/find-leftovers.mjs` listed counts as such a search once the user asks about it;
-the script prints each process's start time, folder and command. Right before stopping, re-read
-`ps -o lstart=,command= -p <pid>` and stop only when the start time still matches and the command
-still matches what was listed (`***` in the listing marks a word it replaced), with the
-plain signal to that one PID (`kill <pid>`), never `kill -9`, a process group or a name. In Codex, ask the user to
+`node .harness/bin/find-leftovers.mjs` listed under "Offered" counts as such a search once the
+user asks about it: give its start time, program and matched folder instead of a full command
+(the script prints no command lines). Right before stopping it, run
+`node .harness/bin/find-leftovers.mjs --check <pid> --started "<start time>" --program <program>`
+and stop only when it prints `same`; for any other PID, re-read `ps -o lstart=,command= -p <pid>`
+and stop only when both still match. Stop with the plain signal to that one PID (`kill <pid>`), never `kill -9`, a process group or a name. In Codex, ask the user to
 stop it themselves. Never remove volumes (`docker compose down -v`, `docker rm -v`, a project's
 data-reset command) without the user's explicit yes to deleting that data. Never offer another
 project's process, a live Claude Code or Codex session, a terminal host such as tmux or

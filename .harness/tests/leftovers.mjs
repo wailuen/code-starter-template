@@ -1,173 +1,193 @@
-// Self-tests for `.harness/bin/find-leftovers.mjs` and `.harness/lib/leftovers.cjs`: the script
-// lists this project's long-running processes and never another folder's, never itself, a
-// session, a terminal host, an editor or an interactive shell, and scrubs secrets from command
-// lines on a best-effort basis (the shapes below).
+// Self-tests for `.harness/bin/find-leftovers.mjs` and `.harness/lib/leftovers.cjs`. The property:
+// a matched process is OFFERED for a stop only when the top of its tree has lost its starter
+// (parent pid 1), that tree has no terminal and no session, terminal host, editor or interactive
+// shell, and the system does not manage it; every other match is INFORMATION; nothing that
+// matches is hidden; and no command-line argument is printed.
 // Run from the repository root: `node --test ".harness/tests/*.mjs"`.
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { createRequire } from "node:module";
 import { spawn, execFileSync } from "node:child_process";
-import { mkdtempSync, mkdirSync, realpathSync, rmSync, writeFileSync } from "node:fs";
+import { mkdtempSync, mkdirSync, realpathSync, rmSync, writeFileSync, readFileSync, existsSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
 const require = createRequire(import.meta.url);
-const { parsePs, parseComm, parseLsofFields, scrubCommand, neverOffered, pickProcesses, parseProfileRow } = require("../lib/leftovers.cjs");
+const { parseSnapshot, parseCommands, parseLsofFields, parseLaunchctl, protectedKind, classify, parseProfileRow } = require("../lib/leftovers.cjs");
 const SCRIPT = fileURLToPath(new URL("../bin/find-leftovers.mjs", import.meta.url));
 
 const MAIN = "/home/u/app";
 const WT = "/home/u/.app-wt";
+const T = "Tue  1 Dec 10:00:00 2026";
 
-function fixture() {
-  const procs = parsePs([
-    "  100     1    10:00 /bin/zsh",
-    "  200   100    00:05 node /home/u/app/node_modules/.bin/vite",
-    "  201   100    00:05 python3 -m http.server 8000",
-    "  202   100    00:05 node /home/u/app-old/server.js",
-    "  203   100    00:05 node /home/u/.app-wt/feat-x/server.js --token=SECRETVALUE",
-    "  204   100    00:05 /Applications/Claude.app/Contents/MacOS/claude --cwd /home/u/app",
-    "  205   100    00:05 node /elsewhere/server.js",
-    "  206     1    00:05 /Applications/Claude.app/Contents/MacOS/claude --add-dir /home/u/app",
-    "  300   204    00:01 node /home/u/app/.harness/bin/find-leftovers.mjs",
-  ].join("\n"));
-  const comm = parseComm(["100 /bin/zsh", "200 node", "201 python3", "202 node", "203 node", "204 /Applications/Claude.app/Contents/MacOS/claude", "205 node", "206 /Applications/Claude.app/Contents/MacOS/claude", "300 node"].join("\n"));
-  const listeners = parseLsofFields(["p201", "n*:8000", "p205", "n127.0.0.1:3000", "p202", "n*:4000"].join("\n"));
-  const cwds = parseLsofFields(["p201", "n/home/u/app", "p205", "n/elsewhere", "p202", "n/home/u/app-old"].join("\n"));
-  return { procs, comm, listeners, cwds, main: MAIN, wt: WT, selfPid: 300 };
+// rows: [pid, ppid, tty, program, command, cwd]
+function world(rows, { managed = new Set(), ports = [], listen = [] } = {}) {
+  const snap = parseSnapshot(rows.map(([pid, ppid, tty, prog]) => `${pid} ${ppid} ${tty} ${T} ${prog}`).join("\n"));
+  const commands = parseCommands(rows.map(([pid, , , , cmd]) => `${pid} ${cmd}`).join("\n"));
+  const cwds = parseLsofFields(rows.filter((r) => r[5]).map(([pid, , , , , cwd]) => `p${pid}\nn${cwd}`).join("\n"));
+  const listeners = parseLsofFields(listen.map(([pid, port]) => `p${pid}\nn*:${port}`).join("\n"));
+  return classify({ snap, commands, cwds, listeners, mainRoots: [MAIN], wtRoots: [WT], ports, selfPid: 999, managed });
 }
+const pidsOf = (list) => list.map((p) => p.pid).sort((a, b) => a - b);
 
-test("lists processes by command line or by working folder, and no others", () => {
-  const got = pickProcesses(fixture());
-  assert.deepEqual(got.map((p) => p.pid).sort(), [200, 201, 203]);
-  assert.match(got.find((p) => p.pid === 201).why.join(), /runs in this project's folders/);
+test("an orphaned tree of this project with no terminal is offered, wrapper and children alike", () => {
+  const r = world([
+    [10, 1, "??", "zsh", "/bin/zsh -c npm run dev", `${WT}/feat`],
+    [11, 10, "??", "node", "npm run dev", `${WT}/feat`],
+    [12, 11, "??", "node", "node vite", `${WT}/feat`],
+  ], { listen: [[12, "5173"]] });
+  assert.deepEqual(pidsOf(r.offered), [10, 11, 12]);
+  assert.equal(r.offered.find((p) => p.pid === 10).below, 2);
 });
 
-test("never lists a look-alike folder, a Claude Code session, or the script's own ancestors", () => {
-  const pids = pickProcesses(fixture()).map((p) => p.pid);
-  for (const pid of [202, 204, 206, 300, 100]) assert.ok(!pids.includes(pid), `listed ${pid}`);
+test("anything under a living session, shell or terminal is information, whatever its name", () => {
+  const r = world([
+    [20, 1, "??", "tmux", "tmux new-session -s x", MAIN],
+    [21, 20, "ttys001", "zsh", "-zsh", MAIN],
+    [22, 21, "ttys001", "node", "node /opt/homebrew/bin/codex", MAIN],
+    [23, 22, "??", "codex", "codex", MAIN],
+    [24, 23, "??", "node", "npm run dev", MAIN],
+    [25, 21, "ttys001", "bash", "/bin/bash --init-file /x/shellIntegration-bash.sh", MAIN],
+    [26, 21, "ttys001", "2.1.332", "/home/u/.local/share/claude/versions/2.1.332", MAIN],
+    [27, 26, "??", "node", "node server.js", MAIN],
+  ]);
+  assert.deepEqual(r.offered, []);
+  assert.deepEqual(pidsOf(r.information), [20, 21, 22, 23, 24, 25, 26, 27]);
 });
 
-test("a port the project profile names is listed, marked as a port match only", () => {
-  const got = pickProcesses({ ...fixture(), ports: ["3000"] });
-  const p = got.find((x) => x.pid === 205);
-  assert.ok(p, "port match not listed");
-  assert.match(p.why.join(), /may be another project's/);
+test("the tree and terminal checks protect even when no name rule matches", () => {
+  const r = world([
+    [30, 1, "??", "mysterymux", "mysterymux server", MAIN],
+    [31, 30, "ttys002", "weirdsh", "weirdsh", MAIN],
+    [32, 30, "??", "node", "node server.js", MAIN],
+  ]);
+  assert.deepEqual(r.offered, []);
+  assert.match(r.information.find((p) => p.pid === 32).reason, /terminal/);
 });
 
-test("secrets in command lines are replaced", () => {
-  const S = "SECRETVALUE";
-  const cases = [
-    `node s.js --token=${S}`, `node s.js --password ${S}`, `API_KEY=${S} node s.js`,
-    `psql postgres://user:${S}@db/x`, `git clone https://${S}@github.com/o/r`, `node s.js --auth-token ${S}`,
-    `STRIPE_KEY=${S} npm run dev`, `zsh -c OPENAI_KEY=${S} npm run dev`, `node s.js --key ${S}`, `node s.js --pass ${S}`,
-    `openssl enc -pass pass:${S}`, `redis-server --requirepass ${S}`, `redis-cli -a ${S}`, `mysql -p${S}`,
-    `sshpass -p ${S} ssh h`, `tool -t ${S}`, `tool --jwt ${S}`, `tool --bearer=${S}`, `tool --webhook-signing-key ${S}`,
-    `java -Ddb.pass=${S} -jar a.jar`, `curl -H Authorization: Bearer ${S} http://h`, `curl https://h/x?access_token=${S}`,
-    `curl https://h/x?a=1&password=${S}`, `docker run --env=DB_PASSWORD=${S} img`, `docker run -e=X=${S} img`,
-    `node s.js --config {"password":"${S}"}`, `node s.js '{"password":"${S}"}'`, `psql postgres://u:p@ss${S}@db/x`,
-    `tool --secret -${S}`, `tool --webhook https://hooks.example/services/${S}`,
-  ];
-  for (const cmd of cases) assert.ok(!scrubCommand(cmd).includes(S), scrubCommand(cmd));
-  assert.equal(scrubCommand("node /home/u/app/server.js --port 3000"), "node /home/u/app/server.js --port 3000");
-  assert.equal(scrubCommand("npm run dev"), "npm run dev");
-  const listed = pickProcesses(fixture()).find((p) => p.pid === 203);
-  assert.ok(!listed.command.includes("SECRETVALUE"));
+test("names only move a process to information: a protected kind under an orphan blocks the offer", () => {
+  const r = world([
+    [40, 1, "??", "tmux", "tmux new-session -d", MAIN],
+    [41, 40, "??", "node", "node server.js", MAIN],
+  ]);
+  assert.deepEqual(r.offered, []);
+  assert.deepEqual(pidsOf(r.information), [40, 41]);
 });
 
-test("sessions, terminal hosts, editors and interactive shells are never offered", () => {
-  for (const [exe, cmd] of [
-    ["/Applications/Claude.app/Contents/MacOS/claude", "claude"], ["/home/u/.local/share/claude/versions/2.1.333", "/home/u/.local/share/claude/versions/2.1.333 --add-dir /home/u/app"],
-    ["node", "node /usr/lib/node_modules/@anthropic-ai/claude-code/cli.js --add-dir /home/u/app"], ["codex", "codex --cd /home/u/app"],
-    ["tmux", "tmux new-session -c /home/u/app"], ["screen", "screen -S x"], ["/usr/bin/vim", "vim /home/u/app/a.js"],
-    ["/Applications/Visual Studio Code.app/Contents/MacOS/code", "code /home/u/app"], ["-zsh", "-zsh"], ["/bin/zsh", "/bin/zsh -l"],
-  ]) assert.equal(neverOffered(exe, cmd), true, cmd);
-  for (const [exe, cmd] of [
-    ["/Applications/Visual Studio Code.app/Contents/MacOS/Code", "/Applications/Visual Studio Code.app/Contents/MacOS/Code"],
-    ["/Applications/Cursor.app/Contents/MacOS/Cursor", "/Applications/Cursor.app/Contents/MacOS/Cursor"],
-    ["/Applications/Visual Studio Code.app/Contents/Frameworks/Code Helper.app/Contents/MacOS/Code Helper", "/Applications/Visual Studio Code.app/Contents/Frameworks/Code Helper.app/Contents/MacOS/Code Helper --type=renderer"],
-    ["/bin/zsh", "/bin/zsh -i"], ["node", "node --max-old-space-size=4096 /usr/lib/node_modules/@anthropic-ai/claude-code/cli.js"],
-    ["npm", "npm exec @anthropic-ai/claude-code"], ["tmux", "tmux: server"], ["zellij", "zellij"], ["/usr/bin/pwsh", "pwsh"],
-  ]) assert.equal(neverOffered(exe, cmd), true, cmd);
-  for (const [exe, cmd] of [
-    ["/bin/zsh", "/bin/zsh -c npm run dev"], ["/bin/bash", "bash -lc npm run dev"], ["/bin/bash", "/bin/bash scripts/dev.sh"],
-    ["/bin/bash", "/bin/bash ../../other/loop.sh"], ["node", "node server.js"], ["node", "node /Users/x/codex/server.js"],
-    ["node", "node /Users/x/claude-code/server.js"],
-  ]) assert.equal(neverOffered(exe, cmd), false, cmd);
+test("a tree the system manages, a port-only match, or an unreadable parent is information", () => {
+  const r = world([
+    [50, 1, "??", "node", "node agent.js", MAIN],
+    [51, 1, "??", "node", "node /elsewhere/server.js", "/elsewhere"],
+    [52, 4242, "??", "node", "node server.js", MAIN],
+  ], { managed: new Set([50]), ports: ["3000"], listen: [[51, "3000"]] });
+  assert.deepEqual(r.offered, []);
+  assert.match(r.information.find((p) => p.pid === 50).reason, /manages/);
+  assert.match(r.information.find((p) => p.pid === 51).reason, /port match only/);
+  assert.match(r.information.find((p) => p.pid === 52).reason, /could not be read/);
+  assert.deepEqual(world([[53, 1, "??", "node", "node s.js", MAIN]], { managed: null }).offered, []);
 });
 
-test("a process started by a running session is listed apart, as not offered", () => {
-  const procs = parsePs(["  10     1  1:00 /Applications/Claude.app/Contents/MacOS/claude", "  11    10  0:30 node /home/u/app/mcp.js", "  12     1  0:30 node /home/u/app/old.js"].join("\n"));
-  const comm = parseComm(["10 /Applications/Claude.app/Contents/MacOS/claude", "11 node", "12 node"].join("\n"));
-  const got = pickProcesses({ procs, comm, listeners: new Map(), cwds: new Map(), main: MAIN, wt: WT, selfPid: 999 });
-  assert.equal(got.find((p) => p.pid === 11).underSession, 10);
-  assert.equal(got.find((p) => p.pid === 12).underSession, null);
+test("a project process whose starter still runs outside the project, with no terminal, is information", () => {
+  const r = world([
+    [70, 1, "??", "node", "PM2 v5: God Daemon", "/home/u"],
+    [71, 70, "??", "node", "node server.js", MAIN],
+  ]);
+  assert.deepEqual(r.offered, []);
+  assert.match(r.information.find((p) => p.pid === 71).reason, /not this project's/);
 });
 
-test("a container tool is marked: stopping it can stop containers", () => {
-  const got = pickProcesses({ procs: parsePs("  60     1  0:30 docker compose up"), comm: parseComm("60 /usr/local/bin/docker"), listeners: new Map(), cwds: parseLsofFields("p60\nn/home/u/app"), main: MAIN, wt: WT, selfPid: 999 });
-  assert.match(got[0].why.join(), /container tool/);
+test("look-alike folders and the script's own ancestors are not listed; a folder named codex is not a session", () => {
+  const snap = parseSnapshot([`60 1 ?? ${T} node`, `61 1 ?? ${T} node`, `999 62 ?? ${T} node`, `62 1 ?? ${T} zsh`].join("\n"));
+  const commands = parseCommands(["60 node /home/u/app-old/s.js", "61 node server.js", "999 node find-leftovers.mjs", "62 /bin/zsh -c node find-leftovers.mjs"].join("\n"));
+  const cwds = parseLsofFields(["p60", "n/home/u/app-old", "p61", "n/home/u/codex", "p999", "n/home/u/codex", "p62", "n/home/u/codex"].join("\n"));
+  const r = classify({ snap, commands, cwds, listeners: new Map(), mainRoots: ["/home/u/codex"], wtRoots: ["/home/u/.codex-wt"], selfPid: 999, managed: new Set() });
+  assert.deepEqual(pidsOf(r.offered), [61]);
+  assert.deepEqual(r.information, []);
 });
 
-test("a project folder named codex is not mistaken for a session", () => {
-  const procs = parsePs("  50     1  0:30 node server.js");
-  const got = pickProcesses({ procs, comm: parseComm("50 node"), listeners: new Map(), cwds: parseLsofFields("p50\nn/home/u/codex"), main: "/home/u/codex", wt: "/home/u/.codex-wt", selfPid: 999 });
-  assert.deepEqual(got.map((p) => p.pid), [50]);
+test("random trees: nothing with a living non-starter top or a terminal in its tree is offered, and nothing matched is hidden", () => {
+  let seed = 7;
+  const rnd = (n) => { seed = (seed * 1103515245 + 12345) % 2147483648; return seed % n; };
+  for (let round = 0; round < 200; round++) {
+    const rows = [];
+    for (let pid = 100; pid < 130; pid++) {
+      const ppid = rnd(4) === 0 ? 1 : 100 + rnd(Math.max(1, pid - 100)) || 1;
+      const tty = rnd(5) === 0 ? "ttys003" : "??";
+      const prog = ["node", "zsh", "python3", "tmux", "x"][rnd(5)];
+      const cmd = prog === "zsh" ? (rnd(2) ? "-zsh" : "/bin/zsh -c x") : `${prog} s`;
+      rows.push([pid, ppid === pid ? 1 : ppid, tty, prog, cmd, rnd(3) ? MAIN : "/other"]);
+    }
+    const r = world(rows);
+    const byPid = new Map(rows.map((x) => [x[0], x]));
+    for (const p of r.offered) {
+      let top = p.pid;
+      while (byPid.get(top)[1] !== 1) top = byPid.get(top)[1];
+      const tree = [top];
+      for (let i = 0; i < tree.length; i++) for (const x of rows) if (x[1] === tree[i]) tree.push(x[0]);
+      assert.ok(tree.every((x) => byPid.get(x)[2] === "??"), `offered ${p.pid} has a terminal in its tree`);
+      assert.ok(tree.every((x) => !protectedKind(byPid.get(x)[3], byPid.get(x)[4])), `offered ${p.pid} has a protected kind in its tree`);
+    }
+    const matched = rows.filter((x) => x[5] === MAIN).map((x) => x[0]).sort((a, b) => a - b);
+    assert.deepEqual([...pidsOf(r.offered), ...pidsOf(r.information)].sort((a, b) => a - b), matched);
+  }
 });
 
-test("the profile row is read only when it is filled in", () => {
+test("the profile row is read only when it is filled in; launchctl pids are read", () => {
   assert.equal(parseProfileRow("| Long-running processes and their ports | `<unset>` — ... |"), null);
   assert.equal(parseProfileRow("| Other | x |"), null);
   assert.deepEqual(parseProfileRow("| Long-running processes and their ports | ports: 3000, 5173; compose project: `myapp`; label: `com.myapp.test` |"),
     { ports: ["3000", "5173"], composeProject: "myapp", label: "com.myapp.test" });
+  assert.deepEqual([...parseLaunchctl("PID\tStatus\tLabel\n123\t0\tcom.x\n-\t0\tcom.y\n")], [123]);
 });
 
-// Live: start real processes and run the script. Needs `ps` and `lsof` (macOS and most Linux).
+// Live tests. They need `ps` and `lsof` (macOS and most Linux).
 function have(cmd) {
   try { execFileSync("sh", ["-c", `command -v ${cmd}`], { stdio: "ignore" }); return true; } catch { return false; }
 }
+const live = process.platform === "win32" || !have("lsof") ? "needs ps and lsof (not on this machine)" : false;
+function waitFor(check, ms = 5000) {
+  const until = Date.now() + ms;
+  return new Promise((resolve, reject) => {
+    const tick = () => { const v = check(); if (v) resolve(v); else if (Date.now() > until) reject(new Error("timed out")); else setTimeout(tick, 100); };
+    tick();
+  });
+}
 
-test("live: finds a server in the project folder and one named on its command line, not one elsewhere", { skip: process.platform === "win32" || !have("lsof") ? "needs ps and lsof (not on this machine)" : false }, async () => {
+test("live: a real orphan in the project is offered; a child of this test is information; no argument is printed", { skip: live }, async () => {
   const base = realpathSync(mkdtempSync(path.join(tmpdir(), "leftovers-")));
   const root = path.join(base, "proj");
-  const other = path.join(base, "other");
   mkdirSync(root);
-  mkdirSync(other);
-  const server = "require('net').createServer().listen(0, '127.0.0.1', () => console.log('ready')); setInterval(() => {}, 1000)";
+  const pidFile = path.join(base, "orphan.pid");
   const kids = [];
-  const start = (cwd, extra = []) => new Promise((resolve, reject) => {
-    const k = spawn(process.execPath, ["-e", server, ...extra], { cwd, stdio: ["ignore", "pipe", "ignore"] });
-    kids.push(k);
-    k.stdout.once("data", () => resolve(k));
-    k.once("error", reject);
-  });
+  let orphan = 0;
   try {
-    writeFileSync(path.join(root, "x"), "");
-    const inFolder = await start(root);
-    const byArg = await start(other, [path.join(root, "x"), "--token=LIVESECRET"]);
-    const elsewhere = await start(other);
-    const watcher = await new Promise((resolve, reject) => {
-      const k = spawn(process.execPath, ["-e", "console.log('ready'); setInterval(() => {}, 1000)", "watching"], { cwd: root, stdio: ["ignore", "pipe", "ignore"] });
-      kids.push(k);
-      k.stdout.once("data", () => resolve(k));
-      k.once("error", reject);
-    });
+    // A detached starter that starts a detached server in the project folder, then exits: the
+    // server's parent becomes pid 1 and it has no terminal, like a leftover from an ended session.
+    const starter = `const c=require("child_process").spawn(process.execPath,["-e","setTimeout(()=>{},60000)","ORPHANMARKER"],{cwd:${JSON.stringify(root)},detached:true,stdio:"ignore"});require("fs").writeFileSync(${JSON.stringify(pidFile)},String(c.pid));c.unref();`;
+    spawn(process.execPath, ["-e", starter], { detached: true, stdio: "ignore" }).unref();
+    orphan = Number(await waitFor(() => existsSync(pidFile) && readFileSync(pidFile, "utf8")));
+    await waitFor(() => execFileSync("ps", ["-o", "ppid=", "-p", String(orphan)], { encoding: "utf8" }).trim() === "1");
+    const child = spawn(process.execPath, ["-e", "setTimeout(()=>{},60000)", "CHILDMARKER"], { cwd: root, stdio: "ignore" });
+    kids.push(child);
+    await waitFor(() => { try { return execFileSync("ps", ["-o", "pid=", "-p", String(child.pid)], { encoding: "utf8" }).trim(); } catch { return false; } });
     const out = execFileSync(process.execPath, [SCRIPT, "--json", "--root", root], { encoding: "utf8" });
     const got = JSON.parse(out);
-    // Run from inside a Claude Code session, the test's own servers are filed under underSession.
-    const pids = [...got.processes, ...got.underSession].map((p) => p.pid);
-    assert.ok(pids.includes(inFolder.pid), "server in the project folder not listed");
-    assert.ok(pids.includes(byArg.pid), "process naming the project folder not listed");
-    assert.ok(pids.includes(watcher.pid), "non-listening process in the project folder not listed");
-    assert.ok([...got.processes, ...got.underSession].every((p) => p.started && p.started !== "unknown"), "start time missing");
-    assert.ok(!pids.includes(elsewhere.pid), "server in another folder listed");
-    assert.ok(!pids.includes(process.pid), "the test itself listed");
-    assert.ok(!out.includes("LIVESECRET"), "secret printed");
+    assert.ok(pidsOf(got.offered).includes(orphan), "orphan not offered");
+    assert.ok(pidsOf(got.information).includes(child.pid), "live child not shown as information");
+    assert.ok(!pidsOf(got.offered).includes(child.pid), "live child offered");
     const text = execFileSync(process.execPath, [SCRIPT, "--root", root], { encoding: "utf8" });
-    assert.match(text, /Lists only; nothing was stopped/);
-    assert.ok(!text.includes("None running"));
+    for (const s of [out, text]) assert.ok(!s.includes("ORPHANMARKER") && !s.includes("CHILDMARKER"), "an argument was printed");
+    assert.match(text, /Offered \(the process that started it has ended\)/);
+    // --check: same for the listed values; changed for a different start time or program.
+    const item = got.offered.find((p) => p.pid === orphan);
+    const check = (started, program) => { try { return execFileSync(process.execPath, [SCRIPT, "--check", String(orphan), "--started", started, "--program", program, "--root", root], { encoding: "utf8" }).trim(); } catch (e) { return String(e.stdout).trim(); } };
+    assert.equal(check(item.started, item.program), "same");
+    assert.match(check("Mon  1 Jan 00:00:00 2001", item.program), /^changed: the start time/);
+    assert.match(check(item.started, "other"), /^changed: it now runs another program/);
   } finally {
     for (const k of kids) k.kill();
+    if (orphan) { try { process.kill(orphan); } catch { /* already gone */ } }
     rmSync(base, { recursive: true, force: true });
   }
 });
@@ -194,7 +214,7 @@ test("live: Not checked names containers the profile row leaves out or no contai
     writeFileSync(profile, "| Long-running processes and their ports | ports: 47393; compose project: `probe` |\n");
     const bin = path.join(base, "bin");
     mkdirSync(bin);
-    for (const tool of ["ps", "lsof", "id"]) {
+    for (const tool of ["ps", "lsof", "id", "launchctl"]) {
       const where = execFileSync("sh", ["-c", `command -v ${tool} || true`], { encoding: "utf8" }).trim();
       if (where) execFileSync("ln", ["-s", where, path.join(bin, tool)]);
     }
@@ -214,7 +234,7 @@ test("live: a command line naming the project through the short form of a /priva
   try {
     await new Promise((resolve, reject) => { k.stdout.once("data", resolve); k.once("error", reject); });
     const got = JSON.parse(execFileSync(process.execPath, [SCRIPT, "--json", "--root", root], { encoding: "utf8" }));
-    assert.ok([...got.processes, ...got.underSession].some((p) => p.pid === k.pid), "short-form path not matched");
+    assert.ok([...got.offered, ...got.information].some((p) => p.pid === k.pid), "short-form path not matched");
   } finally {
     k.kill();
     rmSync(base, { recursive: true, force: true });
