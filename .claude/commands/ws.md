@@ -83,7 +83,8 @@ waiting for you." Check each of these:
   whether to stop it, except for items Rule 10 § Asking to stop never offers and for port-only
   matches ("may be another project's"): show those as information only. Show its section of
   processes started by a running session as information only, and what it says it could not
-  check. Stopping any of them needs the user (Rule 10).
+  check. Its scrub of secrets in commands is best-effort: check each command before showing it.
+  Stopping any of them needs the user (Rule 10).
 - **Parked hotfix follow-ups** — parked proposals whose first line is `Source: hotfix <fix-id>`:
   that area shipped on an emergency review and still needs its full review through `/todos`.
 

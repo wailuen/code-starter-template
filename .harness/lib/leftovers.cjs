@@ -32,7 +32,7 @@ function parseLstart(text) {
   const out = new Map();
   for (const line of String(text).split("\n")) {
     const m = /^\s*(\d+)\s+(.*\S)\s*$/.exec(line);
-    if (m) out.set(Number(m[1]), m[2].replace(/\s+/g, " "));
+    if (m) out.set(Number(m[1]), m[2]);
   }
   return out;
 }
@@ -57,7 +57,9 @@ function parseLsofFields(text) {
 // else: any option's value (`--key v`, `--key=v`, `-pv`), any `NAME=value`, a URL's user part
 // and query, a word after an authorization word (`Bearer v`), and anything holding quotes or
 // braces. A secret given as a plain word with no option before it still shows: an agent checks
-// a command before copying it anywhere (`.claude/rules/security.md` § MUST NOT).
+// a command before copying it anywhere (`.claude/rules/security.md` § MUST NOT). Known gaps: numbers
+// and paths after an option (a PIN, a secret in a file path), the later words of a value that has
+// spaces, and a URL password holding "/" or "#".
 const AUTH_WORD = /^(bearer|basic|token|authorization:?|auth:?|pass(word)?:?)$/i;
 const SAFE_VALUE = /^(\d+(\.\d+)*|\.{0,2}\/\S*|~\/\S*)$/; // numbers, dotted numbers, paths
 function scrubUrl(word) {
@@ -74,7 +76,7 @@ function scrubCommand(command) {
     const wasAfterAuth = afterAuth;
     afterOption = false;
     afterAuth = AUTH_WORD.test(w);
-    if (/^[a-z][a-z0-9+.-]*:\/\//i.test(w)) { out.push(scrubUrl(w)); continue; }
+    if (/^[a-z][a-z0-9+.-]*:\/\//i.test(w)) { out.push(wasAfterOption ? "***" : scrubUrl(w)); continue; }
     if (/^--[^=]+=/.test(w)) { out.push(w.replace(/=.*$/, "=***")); continue; }
     if (/^--[^=]+$/.test(w)) { out.push(w); afterOption = true; continue; }
     if (/^-[^-]/.test(w)) {
@@ -110,19 +112,31 @@ function commandNamesTree(command, roots) {
 }
 
 // What kind of program is it? Sessions, terminal hosts, editors and interactive shells are never
-// offered for a stop (Rule 10, "Asking to stop"), so they are not listed.
-const SESSION = /(^|\/)(claude|codex)(\s|$)|\/claude\/versions\/|\/claude-code\/|\/@anthropic-ai\/claude|\/codex\/|@openai\/codex/i;
-const NEVER_OFFER = new Set(["tmux", "screen", "code", "cursor", "windsurf", "vim", "nvim", "vi", "emacs", "nano", "subl", "zed", "idea", "webstorm", "pycharm", "login", "sshd", "ssh"]);
-const SHELLS = new Set(["sh", "bash", "zsh", "fish", "dash", "ksh", "tcsh", "csh", "-sh", "-bash", "-zsh", "-fish"]);
+// offered for a stop (Rule 10, "Asking to stop"), so they are not listed. Sessions are recognised
+// by their program or a known install path, never by a folder name alone.
+const SESSION_PROGRAM = /^(claude|codex)$/i;
+const SESSION_PATH = /\/claude\/versions\/|@anthropic-ai\/claude-code(\/|$)|\/Claude\.app\/Contents\/|@openai\/codex(\/|$)/i;
+const NEVER_OFFER = new Set(["tmux", "screen", "code", "cursor", "windsurf", "vim", "nvim", "vi", "emacs", "nano", "subl", "zed", "idea", "webstorm", "pycharm", "login", "sshd", "ssh", "zellij", "wezterm", "wezterm-gui", "kitty", "alacritty", "ghostty", "mosh-server", "abduco", "dtach"]);
+const EDITOR_APP = /\/(Visual Studio Code|Cursor|Windsurf|Zed|Sublime Text|IntelliJ IDEA[^/]*|WebStorm|PyCharm[^/]*|Emacs|MacVim)\.app\//i;
+const SHELLS = new Set(["sh", "bash", "zsh", "fish", "dash", "ksh", "tcsh", "csh", "pwsh", "nu"]);
 function isSession(exe, command) {
-  return SESSION.test(exe) || SESSION.test(command.split(/\s+/).slice(0, 2).join(" "));
+  const words = String(command).trim().split(/\s+/);
+  if (SESSION_PROGRAM.test(path.basename(exe)) || SESSION_PROGRAM.test(path.basename(words[0] || ""))) return true;
+  return SESSION_PATH.test(exe) || words.some((w) => SESSION_PATH.test(w));
+}
+// A shell is interactive when it runs no command (`-c`, also inside a flag group such as `-lc`)
+// and no script (any argument that is not an option).
+function isInteractiveShell(exe, command) {
+  if (!SHELLS.has(path.basename(exe).replace(/^-/, "").toLowerCase())) return false;
+  const args = String(command).trim().split(/\s+/).slice(1);
+  return args.every((a) => /^-/.test(a) && !/^-[A-Za-z]*c[A-Za-z]*$/.test(a));
 }
 function neverOffered(exe, command) {
-  const base = path.basename(exe);
   if (isSession(exe, command)) return true;
-  if (NEVER_OFFER.has(base)) return true;
-  if (SHELLS.has(base) && !/\s-c\s/.test(" " + command + " ")) return true; // an interactive shell
-  return false;
+  if (NEVER_OFFER.has(path.basename(exe).toLowerCase().replace(/:.*$/, ""))) return true;
+  if (NEVER_OFFER.has(path.basename(String(command).split(/\s+/)[0] || "").toLowerCase().replace(/:.*$/, ""))) return true;
+  if (EDITOR_APP.test(exe) || EDITOR_APP.test(String(command).split(/\s+/)[0] || "")) return true;
+  return isInteractiveShell(exe, command);
 }
 
 // The processes to list. A process is listed when its command line names a path inside the main
@@ -163,6 +177,8 @@ function pickProcesses({ procs, comm, listeners, cwds, lstart = new Map(), main,
     const portHits = listenPorts.filter((x) => ports.includes(x));
     if (!why.length && portHits.length) why.push(`listens on a port the project profile names (${portHits.join(", ")}); may be another project's`);
     if (!why.length) continue;
+    if (/^(docker|podman|kubectl|nerdctl|docker-compose|podman-compose)$/.test(path.basename(exe)))
+      why.push("runs a container tool: stopping it can stop containers (Rule 10's container warnings apply)");
     const session = sessionAncestor(p.pid);
     out.push({
       pid: p.pid,

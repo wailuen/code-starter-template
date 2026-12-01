@@ -371,13 +371,13 @@ and say it may belong to another session still running. A process
 `node .harness/bin/find-leftovers.mjs` listed counts as such a search once the user asks about it;
 the script prints each process's start time, folder and command. Right before stopping, re-read
 `ps -o lstart=,command= -p <pid>` and stop only when the start time still matches and the command
-still matches what was listed (where the listing shows `***`, a secret was replaced), with the
+still matches what was listed (`***` in the listing marks a word it replaced), with the
 plain signal to that one PID (`kill <pid>`), never `kill -9`, a process group or a name. In Codex, ask the user to
 stop it themselves. Never remove volumes (`docker compose down -v`, `docker rm -v`, a project's
 data-reset command) without the user's explicit yes to deleting that data. Never offer another
-project's process, a live Claude Code or Codex session, or a terminal host such as tmux or
-screen (stopping it closes every window inside it). Wherever a command is listed — in a report,
-a question or `.session-notes` — replace any secret in it as `.claude/rules/security.md`
+project's process, a live Claude Code or Codex session, a terminal host such as tmux or
+screen (stopping it closes every window inside it), an editor, or an interactive shell. Wherever
+a command is listed — in a report, a question or `.session-notes` — replace any secret in it as `.claude/rules/security.md`
 § MUST NOT, "Redact secrets in review reports and receipts", describes. Task ids lost when the
 conversation was shortened or resumed are treated as unrecoverable (not tested); what they
 covered is a leftover from an earlier session.

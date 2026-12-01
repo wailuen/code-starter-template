@@ -19,9 +19,10 @@
  * (tmux, screen), editor or interactive shell. A process started by a running Claude Code or Codex
  * session is shown in its own section, not offered for a stop. Each process line gives its start
  * time (`ps -o lstart=`), folder and command. Command lines are scrubbed on a best-effort basis:
- * option values, `NAME=value` pairs, URL user parts and queries, and words after an authorization
- * word become `***`; a secret given as a plain word with no option before it can still show, so
- * check a command before copying it anywhere.
+ * most option values, `NAME=value` pairs, URL user parts and queries, and words after an
+ * authorization word become `***`. A secret given as a plain word with no option before it, a
+ * number or path after an option, the later words of a value with spaces, or a URL password
+ * holding "/" or "#" can still show, so check a command before copying it anywhere.
  *
  * Exit 0 after listing (even when something was found), 2 when it could not run (no git
  * repository, no `ps`, or Windows). What it could not check (no `lsof`, no Docker, an unset
@@ -82,7 +83,7 @@ function lsof(argv) {
     return { text: run("lsof", argv) };
   } catch (e) {
     if (e.code === "ENOENT") return { missing: true };
-    return { text: e.stdout ? String(e.stdout) : "" };
+    return { text: e.stdout ? String(e.stdout) : "", failed: e.status };
   }
 }
 const listen = lsof(["-nP", "-iTCP", "-sTCP:LISTEN", "-Fpn"]);
@@ -91,7 +92,9 @@ let user = "";
 try { user = run("id", ["-un"]).trim(); } catch { /* reported below */ }
 const cwdOut = user ? lsof(["-a", "-d", "cwd", "-u", user, "-Fpn"]) : { missing: true };
 const cwds = cwdOut.missing ? new Map() : parseLsofFields(cwdOut.text);
-if (listen.missing || cwdOut.missing) notChecked.push("ports and working folders: `lsof` is not installed (only command lines were checked)");
+if (listen.missing) notChecked.push("ports and working folders: `lsof` is not installed (only command lines were checked)");
+else if (!user) notChecked.push("working folders: `id -un` did not run, so processes were not looked up by folder");
+else if (!cwds.size && cwdOut.failed !== undefined) notChecked.push(`working folders: \`lsof\` returned nothing (exit ${cwdOut.failed})`);
 
 const profilePath = path.join(main, ".harness/guides/project-profile.md");
 const row = existsSync(profilePath) ? parseProfileRow(readFileSync(profilePath, "utf8")) : null;
@@ -106,12 +109,14 @@ if (row && (row.composeProject || row.label)) {
   const filters = [];
   if (row.composeProject) filters.push(`label=com.docker.compose.project=${row.composeProject}`);
   if (row.label) filters.push(`label=${row.label}`);
+  let found = 0;
   for (const tool of ["docker", "podman"]) {
     try {
       run(tool, ["--version"]);
     } catch (e) {
       if (e.code === "ENOENT") continue;
     }
+    found++;
     try {
       for (const f of filters) {
         const outText = run(tool, ["ps", "--filter", f, "--format", "{{.ID}}\t{{.Names}}\t{{.Image}}\t{{.RunningFor}}\t{{.Status}}"]);
@@ -124,6 +129,7 @@ if (row && (row.composeProject || row.label)) {
       notChecked.push(`containers: \`${tool} ps\` did not run (not running?)`);
     }
   }
+  if (!found) notChecked.push("containers: neither `docker` nor `podman` was found on the search path");
 } else if (row) {
   notChecked.push("containers: the project profile's \"Long-running processes\" row names no compose project or label");
 }
@@ -139,7 +145,8 @@ if (json) {
   for (const c of containers) console.log(`- container ${c.name} (${c.id}, ${c.tool}), image ${c.image}, up ${c.runningFor}, ${c.status}`);
   if (underSession.length) {
     console.log("Started by a Claude Code or Codex session that is still running (not offered for a stop; Rule 10):");
-    for (const p of underSession) console.log(`- process ${p.pid} under session process ${p.underSession}, folder ${p.folder}: ${p.command}`);
+    for (const p of underSession)
+      console.log(`- process ${p.pid} under session process ${p.underSession}, started ${p.started}, folder ${p.folder}${p.ports.length ? `, ports ${p.ports.join(", ")}` : ""} (${p.why.join("; ")}): ${p.command}`);
   }
   if (notChecked.length) {
     console.log("Not checked:");

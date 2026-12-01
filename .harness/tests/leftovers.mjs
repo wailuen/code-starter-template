@@ -66,7 +66,7 @@ test("secrets in command lines are replaced", () => {
     `java -Ddb.pass=${S} -jar a.jar`, `curl -H Authorization: Bearer ${S} http://h`, `curl https://h/x?access_token=${S}`,
     `curl https://h/x?a=1&password=${S}`, `docker run --env=DB_PASSWORD=${S} img`, `docker run -e=X=${S} img`,
     `node s.js --config {"password":"${S}"}`, `node s.js '{"password":"${S}"}'`, `psql postgres://u:p@ss${S}@db/x`,
-    `tool --secret -${S}`,
+    `tool --secret -${S}`, `tool --webhook https://hooks.example/services/${S}`,
   ];
   for (const cmd of cases) assert.ok(!scrubCommand(cmd).includes(S), scrubCommand(cmd));
   assert.equal(scrubCommand("node /home/u/app/server.js --port 3000"), "node /home/u/app/server.js --port 3000");
@@ -82,8 +82,18 @@ test("sessions, terminal hosts, editors and interactive shells are never offered
     ["tmux", "tmux new-session -c /home/u/app"], ["screen", "screen -S x"], ["/usr/bin/vim", "vim /home/u/app/a.js"],
     ["/Applications/Visual Studio Code.app/Contents/MacOS/code", "code /home/u/app"], ["-zsh", "-zsh"], ["/bin/zsh", "/bin/zsh -l"],
   ]) assert.equal(neverOffered(exe, cmd), true, cmd);
-  assert.equal(neverOffered("/bin/zsh", "/bin/zsh -c npm run dev"), false);
-  assert.equal(neverOffered("node", "node server.js"), false);
+  for (const [exe, cmd] of [
+    ["/Applications/Visual Studio Code.app/Contents/MacOS/Code", "/Applications/Visual Studio Code.app/Contents/MacOS/Code"],
+    ["/Applications/Cursor.app/Contents/MacOS/Cursor", "/Applications/Cursor.app/Contents/MacOS/Cursor"],
+    ["/Applications/Visual Studio Code.app/Contents/Frameworks/Code Helper.app/Contents/MacOS/Code Helper", "/Applications/Visual Studio Code.app/Contents/Frameworks/Code Helper.app/Contents/MacOS/Code Helper --type=renderer"],
+    ["/bin/zsh", "/bin/zsh -i"], ["node", "node --max-old-space-size=4096 /usr/lib/node_modules/@anthropic-ai/claude-code/cli.js"],
+    ["npm", "npm exec @anthropic-ai/claude-code"], ["tmux", "tmux: server"], ["zellij", "zellij"], ["/usr/bin/pwsh", "pwsh"],
+  ]) assert.equal(neverOffered(exe, cmd), true, cmd);
+  for (const [exe, cmd] of [
+    ["/bin/zsh", "/bin/zsh -c npm run dev"], ["/bin/bash", "bash -lc npm run dev"], ["/bin/bash", "/bin/bash scripts/dev.sh"],
+    ["/bin/bash", "/bin/bash ../../other/loop.sh"], ["node", "node server.js"], ["node", "node /Users/x/codex/server.js"],
+    ["node", "node /Users/x/claude-code/server.js"],
+  ]) assert.equal(neverOffered(exe, cmd), false, cmd);
 });
 
 test("a process started by a running session is listed apart, as not offered", () => {
@@ -92,6 +102,17 @@ test("a process started by a running session is listed apart, as not offered", (
   const got = pickProcesses({ procs, comm, listeners: new Map(), cwds: new Map(), main: MAIN, wt: WT, selfPid: 999 });
   assert.equal(got.find((p) => p.pid === 11).underSession, 10);
   assert.equal(got.find((p) => p.pid === 12).underSession, null);
+});
+
+test("a container tool is marked: stopping it can stop containers", () => {
+  const got = pickProcesses({ procs: parsePs("  60     1  0:30 docker compose up"), comm: parseComm("60 /usr/local/bin/docker"), listeners: new Map(), cwds: parseLsofFields("p60\nn/home/u/app"), main: MAIN, wt: WT, selfPid: 999 });
+  assert.match(got[0].why.join(), /container tool/);
+});
+
+test("a project folder named codex is not mistaken for a session", () => {
+  const procs = parsePs("  50     1  0:30 node server.js");
+  const got = pickProcesses({ procs, comm: parseComm("50 node"), listeners: new Map(), cwds: parseLsofFields("p50\nn/home/u/codex"), main: "/home/u/codex", wt: "/home/u/.codex-wt", selfPid: 999 });
+  assert.deepEqual(got.map((p) => p.pid), [50]);
 });
 
 test("the profile row is read only when it is filled in", () => {
@@ -157,6 +178,45 @@ test("live: an empty project folder gives \"None running\"", { skip: process.pla
     const text = execFileSync(process.execPath, [SCRIPT, "--root", path.join(base, "empty")], { encoding: "utf8" });
     assert.match(text, /None running\./);
   } finally {
+    rmSync(base, { recursive: true, force: true });
+  }
+});
+
+test("live: Not checked names containers the profile row leaves out or no container tool can see", { skip: process.platform === "win32" ? "not on Windows" : false }, () => {
+  const base = realpathSync(mkdtempSync(path.join(tmpdir(), "leftovers-")));
+  const root = path.join(base, "proj");
+  try {
+    mkdirSync(path.join(root, ".harness/guides"), { recursive: true });
+    const profile = path.join(root, ".harness/guides/project-profile.md");
+    writeFileSync(profile, "| Long-running processes and their ports | ports: 47393 |\n");
+    let text = execFileSync(process.execPath, [SCRIPT, "--root", root], { encoding: "utf8" });
+    assert.match(text, /names no compose project or label/);
+    writeFileSync(profile, "| Long-running processes and their ports | ports: 47393; compose project: `probe` |\n");
+    const bin = path.join(base, "bin");
+    mkdirSync(bin);
+    for (const tool of ["ps", "lsof", "id"]) {
+      const where = execFileSync("sh", ["-c", `command -v ${tool} || true`], { encoding: "utf8" }).trim();
+      if (where) execFileSync("ln", ["-s", where, path.join(bin, tool)]);
+    }
+    text = execFileSync(process.execPath, [SCRIPT, "--root", root], { encoding: "utf8", env: { ...process.env, PATH: bin } });
+    assert.match(text, /neither `docker` nor `podman` was found/);
+  } finally {
+    rmSync(base, { recursive: true, force: true });
+  }
+});
+
+test("live: a command line naming the project through the short form of a /private path is listed", { skip: process.platform !== "darwin" ? "macOS only" : false }, async () => {
+  const base = realpathSync(mkdtempSync(path.join(tmpdir(), "leftovers-")));
+  if (!base.startsWith("/private/")) return;
+  const root = path.join(base, "proj");
+  mkdirSync(root);
+  const k = spawn(process.execPath, ["-e", "console.log('ready'); setInterval(() => {}, 1000)", path.join(base.slice("/private".length), "proj", "x")], { cwd: base, stdio: ["ignore", "pipe", "ignore"] });
+  try {
+    await new Promise((resolve, reject) => { k.stdout.once("data", resolve); k.once("error", reject); });
+    const got = JSON.parse(execFileSync(process.execPath, [SCRIPT, "--json", "--root", root], { encoding: "utf8" }));
+    assert.ok([...got.processes, ...got.underSession].some((p) => p.pid === k.pid), "short-form path not matched");
+  } finally {
+    k.kill();
     rmSync(base, { recursive: true, force: true });
   }
 });
