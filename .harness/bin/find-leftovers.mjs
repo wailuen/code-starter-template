@@ -14,19 +14,22 @@
  * "Long-running processes" row names.
  *
  * Each match is either OFFERED or INFORMATION, decided from the process tree:
- *   - offered: the top of its tree has lost the process that started it (the top's parent is the
- *     system's process starter: pid 1, or a `systemd --user` manager on Linux), the top is this
- *     project's, no process anywhere in that tree has a terminal, none is a Claude Code or Codex
- *     session, terminal host, editor or interactive shell, and the system does not manage the top
- *     (`launchctl list` on macOS; a `.service` group on Linux, not tested);
+ *   - offered: it runs in this project's folders and belongs to this user; the top of its tree has
+ *     lost the process that started it (the top's parent is the system's process starter: pid 1,
+ *     or a `systemd --user` manager on Linux); the top runs in this project's folders; no process
+ *     anywhere in that tree has a terminal; none is a Claude Code or Codex session, terminal host,
+ *     editor or interactive shell; and the system does not manage the top (`launchctl list` on
+ *     macOS, which sees only this user's services; a `.service` group on Linux, not tested). An
+ *     offered process can still belong to a running program or session that left it in the
+ *     background (a detached start, or a helper a program backgrounds itself); the user decides;
  *   - information: everything else, with the reason (for example its tree has a terminal, or it
  *     was started under a process that is still running). Nothing that matches is hidden, except
  *     this script and the processes that ran it.
  * Containers with the compose project or label the profile row names are listed too
  * (`docker ps` and `podman ps`, whichever is found); Rule 10's container warnings apply to them.
  *
- * No command-line arguments are printed: each process shows its start time, its program (`ucomm`,
- * which a process cannot rename), which project folder matched, its ports, its parent and how many
+ * No command-line arguments are printed: each process shows its start time, its program (`ucomm`;
+ * a process cannot rename it on macOS, and on Linux it can), which project folder matched, its ports, its parent and how many
  * processes run below it. To see a full command, the user runs `ps -ww -o command= -p <pid>`
  * themselves; it may hold secrets.
  *
@@ -38,7 +41,7 @@
  * could not check is printed under "Not checked", never skipped silently.
  */
 import { execFileSync } from "node:child_process";
-import { existsSync, readFileSync, readdirSync, realpathSync } from "node:fs";
+import { existsSync, readFileSync, readdirSync, readlinkSync, realpathSync } from "node:fs";
 import { createRequire } from "node:module";
 import path from "node:path";
 
@@ -50,8 +53,9 @@ const json = args.includes("--json");
 const opt = (name) => { const i = args.indexOf(name); return i >= 0 ? args[i + 1] : undefined; };
 const notChecked = [];
 
+// Every command runs in the C locale, so dates and names have one fixed shape.
 function run(cmd, argv) {
-  return execFileSync(cmd, argv, { encoding: "utf8", stdio: ["ignore", "pipe", "ignore"], maxBuffer: 64 * 1024 * 1024 });
+  return execFileSync(cmd, argv, { encoding: "utf8", stdio: ["ignore", "pipe", "ignore"], maxBuffer: 64 * 1024 * 1024, env: { ...process.env, LC_ALL: "C", LANG: "C" } });
 }
 function fail(msg) {
   console.error(`find-leftovers: ${msg}`);
@@ -79,7 +83,10 @@ const wtRoots = aliases(wt);
 
 let snap, commands;
 try {
-  snap = parseSnapshot(run("ps", ["-wwAo", "pid=,ppid=,tty=,lstart=,ucomm="]));
+  const psText = run("ps", ["-wwAo", "pid=,ppid=,uid=,tty=,lstart=,ucomm="]);
+  snap = parseSnapshot(psText);
+  const lines = psText.split("\n").filter((l) => l.trim()).length;
+  if (lines !== snap.size) notChecked.push(`${lines - snap.size} line(s) of the process list could not be read, so those processes were not checked`);
   commands = parseCommands(run("ps", ["-wwAo", "pid=,command="]));
 } catch {
   fail("`ps` did not run; nothing was checked.");
@@ -125,7 +132,17 @@ const profilePath = path.join(main, ".harness/guides/project-profile.md");
 const row = existsSync(profilePath) ? parseProfileRow(readFileSync(profilePath, "utf8")) : null;
 if (!row) notChecked.push("ports and containers the project profile names: its \"Long-running processes\" row is missing or <unset>");
 
-const { offered, information } = classify({ snap, commands, cwds, listeners, mainRoots, wtRoots, ports: row?.ports || [], selfPid: process.pid, managed });
+// Per-user service managers that adopt orphans (Linux): found from /proc/<pid>/exe, which a
+// process cannot rename.
+const starters = new Set();
+if (process.platform === "linux") {
+  for (const p of snap.values()) {
+    try {
+      if (/\/systemd$/.test(readlinkSync(`/proc/${p.pid}/exe`)) && /\s--user(\s|$)/.test(commands.get(p.pid) || "")) starters.add(p.pid);
+    } catch { /* another user's process, or gone */ }
+  }
+}
+const { offered, information } = classify({ snap, commands, cwds, listeners, mainRoots, wtRoots, ports: row?.ports || [], selfPid: process.pid, managed, uid: process.getuid(), starters });
 
 if (args.includes("--check")) {
   const pid = Number(opt("--check"));
@@ -133,7 +150,7 @@ if (args.includes("--check")) {
   const info = information.find((p) => p.pid === pid);
   let verdict = "same";
   if (!snap.has(pid)) verdict = "changed: the process is gone";
-  else if (snap.get(pid).started !== opt("--started")) verdict = "changed: the start time differs, so the pid now belongs to another process";
+  else if (snap.get(pid).started !== opt("--started")) verdict = "changed: the start time differs from the one given (copy it exactly as listed), or the pid now belongs to another process";
   else if (snap.get(pid).program !== opt("--program")) verdict = "changed: it now runs another program";
   else if (!item) verdict = `changed: it is no longer offered${info ? ` (${info.reason})` : ""}`;
   console.log(verdict);
@@ -178,7 +195,8 @@ if (json) {
   console.log("Lists only; nothing was stopped. Stopping any of these needs the user (Rule 10).");
   if (!offered.length && !containers.length) console.log(information.length ? "Nothing to offer for a stop." : "None running.");
   if (offered.length) {
-    console.log("Offered (the process that started it has ended):");
+    console.log("Offered (the process that started its tree has ended, and nothing in that tree has a terminal;");
+    console.log("it may still belong to a running program or session that left it in the background):");
     for (const p of offered) console.log(`- ${line(p)}`);
   }
   for (const c of containers) console.log(`- container ${c.name} (${c.id}, ${c.tool}), image ${c.image}, up ${c.runningFor}, ${c.status}`);

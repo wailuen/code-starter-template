@@ -301,8 +301,9 @@ not covered by this rule: they run as `.harness/guides/task-delivery.md` and
 step, so a server it starts is covered by this rule. Leftovers from earlier sessions are found
 only with `node .harness/bin/find-leftovers.mjs`, which lists this project's processes and
 containers and changes nothing. It offers a process only when the process that started its
-tree has ended and nothing in that tree has a terminal; it shows the rest as information. It still
-cannot tell an abandoned process from one someone is using, so stopping anything it lists needs
+tree has ended and nothing in that tree has a terminal; it shows the rest as information. An
+offered process can still belong to a running program or session that left it in the background
+(a detached start, or a helper a program backgrounds itself), so stopping anything it lists needs
 the user. Do not improvise another
 search from `ps`, `lsof` or a port.
 

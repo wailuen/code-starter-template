@@ -13,14 +13,15 @@
 
 const path = require("node:path");
 
-// `ps -wwAo pid=,ppid=,tty=,lstart=,ucomm=` → Map pid → { pid, ppid, tty, started, program }.
+// `ps -wwAo pid=,ppid=,uid=,tty=,lstart=,ucomm=` (run with LC_ALL=C) → Map pid →
+// { pid, ppid, uid, tty, started, program }.
 // `lstart` is five words ("Tue  1 Dec 17:30:06 2026"); `ucomm` (which a process cannot rename)
 // is last and may hold spaces. The start time keeps `ps`'s own spacing.
 function parseSnapshot(text) {
   const out = new Map();
   for (const line of String(text).split("\n")) {
-    const m = /^\s*(\d+)\s+(\d+)\s+(\S+)\s+(\S+\s+\S+\s+\S+\s+\S+\s+\S+)\s+(.*\S)\s*$/.exec(line);
-    if (m) out.set(Number(m[1]), { pid: Number(m[1]), ppid: Number(m[2]), tty: m[3], started: m[4], program: m[5] });
+    const m = /^\s*(\d+)\s+(\d+)\s+(\d+)\s+(\S+)\s+(\S+\s+\S+\s+\S+\s+\S+\s+\S+)\s+(.*\S)\s*$/.exec(line);
+    if (m) out.set(Number(m[1]), { pid: Number(m[1]), ppid: Number(m[2]), uid: Number(m[3]), tty: m[4], started: m[5], program: m[6] });
   }
   return out;
 }
@@ -68,12 +69,15 @@ function hasTerminal(tty) {
 function rootFor(p, roots) {
   return roots.find((r) => p === r || p.startsWith(r + "/")) || null;
 }
+// The root must start a word (line start, a space, "=", ":" or a quote before it) and end at a "/",
+// a quote or the end of the line. A space after it does not count: "<root> copy/x" is another folder.
 function commandRoot(command, roots) {
   for (const r of roots) {
     let at = command.indexOf(r);
     while (at >= 0) {
+      const before = at === 0 ? " " : command[at - 1];
       const next = command[at + r.length];
-      if (next === undefined || next === "/" || /\s|["']/.test(next)) return r;
+      if (/[\s=:"']/.test(before) && (next === undefined || next === "/" || /["']/.test(next))) return r;
       at = command.indexOf(r, at + 1);
     }
   }
@@ -92,22 +96,23 @@ function protectedKind(program, command) {
   if (SESSION_PROGRAM.test(prog) || SESSION_PROGRAM.test(path.basename(words[0] || "")) || SESSION_PROGRAM.test(path.basename(words[1] || "")) || words.some((w) => SESSION_PATH.test(w)))
     return "a Claude Code or Codex session";
   if (NEVER_OFFER.has(prog)) return "a terminal host or editor";
+  if (/crashpad|crash_?handler|crashreporter/.test(prog)) return "a crash reporter a running program left in the background";
   if (SHELLS.has(prog) && words.slice(1).every((w) => /^-/.test(w) && !/^-[A-Za-z]*c[A-Za-z]*$/.test(w))) return "an interactive shell";
   return null;
 }
 
 // Is this pid the system's process starter? pid 1 everywhere; on Linux also a per-user
 // `systemd --user` manager, which adopts orphans of a desktop session.
-function isStarter(pid, snap, commands) {
-  if (pid === 1) return true;
-  const p = snap.get(pid);
-  return !!p && p.program === "systemd" && /\s--user(\s|$)/.test(commands.get(pid) || "");
+// `starters` holds the pids of per-user service managers, found by the caller from a source a
+// process cannot rename (on Linux, `/proc/<pid>/exe`).
+function isStarter(pid, starters) {
+  return pid === 1 || (!!starters && starters.has(pid));
 }
 
 // Classify every process that matches this project. Returns { offered, information }.
 // mainRoots / wtRoots: the main checkout and the sibling worktree folder, each with its aliases.
 // managed: Set of pids the system manages, or null when that could not be checked.
-function classify({ snap, commands, cwds, listeners, mainRoots, wtRoots, ports = [], selfPid, managed }) {
+function classify({ snap, commands, cwds, listeners, mainRoots, wtRoots, ports = [], selfPid, managed, uid, starters }) {
   const roots = [...mainRoots, ...wtRoots];
   const label = (r) => (mainRoots.includes(r) ? "main checkout" : "worktree folder");
   const children = new Map();
@@ -150,19 +155,21 @@ function classify({ snap, commands, cwds, listeners, mainRoots, wtRoots, ports =
     const item = { pid: p.pid, started: p.started, program: p.program, where, ports: listenPorts, parent: { pid: p.ppid, program: snap.get(p.ppid)?.program || "unknown" } };
     let reason = null;
     if (!byFolder && !byCommand) reason = "port match only; may be another project's";
+    else if (!byFolder) reason = "only its command names this project's folders; it runs elsewhere and may be another project's";
+    else if (uid !== undefined && p.uid !== uid) reason = "it belongs to another user";
     // Walk up to the tree top: the ancestor whose parent is the starter.
     let top = p.pid;
     const walked = new Set();
     while (!reason) {
       const cur = snap.get(top);
-      if (isStarter(cur.ppid, snap, commands)) break;
+      if (isStarter(cur.ppid, starters)) break;
       if (!snap.has(cur.ppid) || walked.has(cur.ppid)) { reason = `its parent ${cur.ppid} could not be read`; break; }
       walked.add(top);
       top = cur.ppid;
     }
     if (!reason && top !== p.pid) {
       const t = snap.get(top);
-      if (!rootFor((cwds.get(top) || [])[0] || "", roots) && !commandRoot(commands.get(top) || "", roots))
+      if (!rootFor((cwds.get(top) || [])[0] || "", roots))
         reason = `started under process ${top} (${t.program}), which is not this project's`;
     }
     if (!reason) {

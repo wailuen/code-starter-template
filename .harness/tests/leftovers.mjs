@@ -19,15 +19,15 @@ const SCRIPT = fileURLToPath(new URL("../bin/find-leftovers.mjs", import.meta.ur
 
 const MAIN = "/home/u/app";
 const WT = "/home/u/.app-wt";
-const T = "Tue  1 Dec 10:00:00 2026";
+const T = "Tue Dec  1 10:00:00 2026";
 
-// rows: [pid, ppid, tty, program, command, cwd]
+// rows: [pid, ppid, tty, program, command, cwd, uid?]
 function world(rows, { managed = new Set(), ports = [], listen = [] } = {}) {
-  const snap = parseSnapshot(rows.map(([pid, ppid, tty, prog]) => `${pid} ${ppid} ${tty} ${T} ${prog}`).join("\n"));
+  const snap = parseSnapshot(rows.map(([pid, ppid, tty, prog, , , uid = 501]) => `${pid} ${ppid} ${uid} ${tty} ${T} ${prog}`).join("\n"));
   const commands = parseCommands(rows.map(([pid, , , , cmd]) => `${pid} ${cmd}`).join("\n"));
   const cwds = parseLsofFields(rows.filter((r) => r[5]).map(([pid, , , , , cwd]) => `p${pid}\nn${cwd}`).join("\n"));
   const listeners = parseLsofFields(listen.map(([pid, port]) => `p${pid}\nn*:${port}`).join("\n"));
-  return classify({ snap, commands, cwds, listeners, mainRoots: [MAIN], wtRoots: [WT], ports, selfPid: 999, managed });
+  return classify({ snap, commands, cwds, listeners, mainRoots: [MAIN], wtRoots: [WT], ports, selfPid: 999, managed, uid: 501 });
 }
 const pidsOf = (list) => list.map((p) => p.pid).sort((a, b) => a - b);
 
@@ -50,10 +50,11 @@ test("anything under a living session, shell or terminal is information, whateve
     [24, 23, "??", "node", "npm run dev", MAIN],
     [25, 21, "ttys001", "bash", "/bin/bash --init-file /x/shellIntegration-bash.sh", MAIN],
     [26, 21, "ttys001", "2.1.332", "/home/u/.local/share/claude/versions/2.1.332", MAIN],
+    [28, 1, "??", "chrome_crashpad_", "/Applications/Google Chrome.app/Contents/Frameworks/x/chrome_crashpad_handler", MAIN],
     [27, 26, "??", "node", "node server.js", MAIN],
   ]);
   assert.deepEqual(r.offered, []);
-  assert.deepEqual(pidsOf(r.information), [20, 21, 22, 23, 24, 25, 26, 27]);
+  assert.deepEqual(pidsOf(r.information), [20, 21, 22, 23, 24, 25, 26, 27, 28]);
 });
 
 test("the tree and terminal checks protect even when no name rule matches", () => {
@@ -88,6 +89,19 @@ test("a tree the system manages, a port-only match, or an unreadable parent is i
   assert.deepEqual(world([[53, 1, "??", "node", "node s.js", MAIN]], { managed: null }).offered, []);
 });
 
+test("a copied or mirrored folder, a command-only match and another user's process are information", () => {
+  const r = world([
+    [80, 1, "??", "node", "node /home/u/app copy/server.js", "/home/u/app copy"],
+    [81, 1, "??", "node", "node /backup/home/u/app/server.js", "/backup/home/u/app"],
+    [82, 1, "??", "node", "node /home/u/app/server.js", "/tmp"],
+    [83, 1, "??", "node", "node server.js", MAIN, 0],
+  ]);
+  assert.deepEqual(r.offered, []);
+  assert.deepEqual(pidsOf(r.information), [82, 83]);
+  assert.match(r.information.find((p) => p.pid === 82).reason, /only its command/);
+  assert.match(r.information.find((p) => p.pid === 83).reason, /another user/);
+});
+
 test("a project process whose starter still runs outside the project, with no terminal, is information", () => {
   const r = world([
     [70, 1, "??", "node", "PM2 v5: God Daemon", "/home/u"],
@@ -98,7 +112,7 @@ test("a project process whose starter still runs outside the project, with no te
 });
 
 test("look-alike folders and the script's own ancestors are not listed; a folder named codex is not a session", () => {
-  const snap = parseSnapshot([`60 1 ?? ${T} node`, `61 1 ?? ${T} node`, `999 62 ?? ${T} node`, `62 1 ?? ${T} zsh`].join("\n"));
+  const snap = parseSnapshot([`60 1 501 ?? ${T} node`, `61 1 501 ?? ${T} node`, `999 62 501 ?? ${T} node`, `62 1 501 ?? ${T} zsh`].join("\n"));
   const commands = parseCommands(["60 node /home/u/app-old/s.js", "61 node server.js", "999 node find-leftovers.mjs", "62 /bin/zsh -c node find-leftovers.mjs"].join("\n"));
   const cwds = parseLsofFields(["p60", "n/home/u/app-old", "p61", "n/home/u/codex", "p999", "n/home/u/codex", "p62", "n/home/u/codex"].join("\n"));
   const r = classify({ snap, commands, cwds, listeners: new Map(), mainRoots: ["/home/u/codex"], wtRoots: ["/home/u/.codex-wt"], selfPid: 999, managed: new Set() });
@@ -178,16 +192,36 @@ test("live: a real orphan in the project is offered; a child of this test is inf
     assert.ok(!pidsOf(got.offered).includes(child.pid), "live child offered");
     const text = execFileSync(process.execPath, [SCRIPT, "--root", root], { encoding: "utf8" });
     for (const s of [out, text]) assert.ok(!s.includes("ORPHANMARKER") && !s.includes("CHILDMARKER"), "an argument was printed");
-    assert.match(text, /Offered \(the process that started it has ended\)/);
+    assert.match(text, /Offered \(the process that started its tree has ended/);
+    assert.match(text, /may still belong to a running program or session/);
     // --check: same for the listed values; changed for a different start time or program.
     const item = got.offered.find((p) => p.pid === orphan);
     const check = (started, program) => { try { return execFileSync(process.execPath, [SCRIPT, "--check", String(orphan), "--started", started, "--program", program, "--root", root], { encoding: "utf8" }).trim(); } catch (e) { return String(e.stdout).trim(); } };
     assert.equal(check(item.started, item.program), "same");
     assert.match(check("Mon  1 Jan 00:00:00 2001", item.program), /^changed: the start time/);
     assert.match(check(item.started, "other"), /^changed: it now runs another program/);
+    const childItem = got.information.find((p) => p.pid === child.pid);
+    const checkPid = (pid, started, program) => { try { return execFileSync(process.execPath, [SCRIPT, "--check", String(pid), "--started", started, "--program", program, "--root", root], { encoding: "utf8" }).trim(); } catch (e) { return String(e.stdout).trim(); } };
+    assert.match(checkPid(child.pid, childItem.started, childItem.program), /^changed: it is no longer offered/);
+    process.kill(orphan);
+    await waitFor(() => { try { execFileSync("ps", ["-o", "pid=", "-p", String(orphan)]); return false; } catch { return true; } });
+    assert.match(check(item.started, item.program), /^changed: the process is gone/);
+    orphan = 0;
   } finally {
     for (const k of kids) k.kill();
     if (orphan) { try { process.kill(orphan); } catch { /* already gone */ } }
+    rmSync(base, { recursive: true, force: true });
+  }
+});
+
+test("live: the process list is read the same in any language setting", { skip: process.platform === "win32" ? "not on Windows" : false }, () => {
+  const base = realpathSync(mkdtempSync(path.join(tmpdir(), "leftovers-")));
+  try {
+    for (const LANG of ["ja_JP.UTF-8", "ko_KR.UTF-8", "zh_CN.UTF-8"]) {
+      const text = execFileSync(process.execPath, [SCRIPT, "--root", path.join(base, "empty")], { encoding: "utf8", env: { ...process.env, LANG, LC_ALL: LANG } });
+      assert.ok(!/could not be read/.test(text), `${LANG}: ${text}`);
+    }
+  } finally {
     rmSync(base, { recursive: true, force: true });
   }
 });
