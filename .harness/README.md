@@ -73,7 +73,10 @@ in `guides/task-delivery.md`.
    so they cannot change the result. The check passes only when the reply says the Read was
    denied by the permission settings. A reply that shows `HARNESS_CHECK=visible`, or a message
    that the settings did not load, means the deny list is off: find and fix the rejected value,
-   then run the check again. Any other result, such as an error, means the check did not run.
+   then run the check again. A "did not load" message fails the check even when the reply says
+   the Read was denied. Any other result, such as an error, means the check did not run. Record
+   this run in `.harness/VALIDATION.md`, with the harness commit you copied from in its Notes
+   column.
 4. Fill in the project line in `.claude/CLAUDE.md` (Claude Code loads it automatically, the
    same as a root `CLAUDE.md`) and, if you use Codex, in the root `AGENTS.md` (Codex only looks
    at the repository root). They are the session entry points: they point at this file, the
@@ -92,12 +95,12 @@ in `guides/task-delivery.md`.
 
 To copy a newer harness over an older one, keep a copy of the older harness to compare against:
 the harness repository at the commit the project adopted or last updated to, never the project's
-own files. Note that commit in `.harness/VALIDATION.md` each time you adopt or update. Keep the
-files the project edits:
+own files: its commit is in the Notes column of `.harness/VALIDATION.md` (step 3). Keep the files
+the project edits:
 
 | File | What to do |
 | --- | --- |
-| `.claude/settings.json` | Merge as in step 1, leaving `Read(!**/.env.example)` out again if the project left it out. Also remove each entry that the older harness's file has and the newer one does not; keep the project's own entries, including any the project added itself that match one of those. |
+| `.claude/settings.json` | Merge as in step 1, leaving `Read(!**/.env.example)` out again if the project left it out. Also remove each entry that the older harness's file has and the newer one does not; keep the project's own entries. To tell an entry the project added itself from one the older harness added, look at the project's settings file from before it adopted the harness, in git history; this matters most for an entry that starts with `!`. |
 | `.claude/CLAUDE.md`, root `AGENTS.md` | Keep the project's file; bring over new harness lines by hand. |
 | `.harness/guides/project-profile.md` | Keep the project's values; add any new rows or sections from the newer file. |
 | `.harness/manifest.json` | Take the newer file, then reapply the project's own changes (for example `grandfather_pin`, or Codex models under `codex`). |
@@ -106,7 +109,7 @@ files the project edits:
 
 Every other file under `.claude/` and `.harness/` came from the harness. Where the project's
 copy is still the same as the older harness's, copy the newer one over it. Copy a file that only
-the newer harness has as it is. Where they differ, the
+the newer harness has as it is. Where the project's copy and the older harness's differ, the
 project changed it (`/codify` changes rules, skills and agents this way): merge it by hand, like
 `.claude/CLAUDE.md`. Delete a file only when it came from the older harness and the newer one no
 longer has it. Then run step 3, and step 5 if you use Codex.
