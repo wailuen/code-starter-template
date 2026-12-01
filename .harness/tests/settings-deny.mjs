@@ -47,8 +47,8 @@ test("the repository's .claude/settings.json parses and holds the harness deny e
 
 // Only in the harness's own repository: the settings file must hold exactly REQUIRED and
 // OPTIONAL, so a harness entry added to one but not the other fails here. HARNESS-SOURCE.md at the
-// root names that repository; the check runs only when the file is present and the path of the
-// `origin` remote ends in that name. A project made by copying the whole repository (GitHub's "Use this
+// root names that repository; the check runs only when the file is present and the last two parts
+// of the path of the `origin` remote are that name, ignoring letter case. A project made by copying the whole repository (GitHub's "Use this
 // template") has another origin, and a project's merged file holds its own entries, so there the
 // test is skipped, and says why.
 function harnessSourceSkipReason() {

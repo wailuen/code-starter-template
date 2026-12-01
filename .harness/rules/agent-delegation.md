@@ -21,10 +21,12 @@ history. Picking a stronger model is not a substitute for a real verification pl
 Every dispatch prompt carries this text word for word: "In Claude Code, start a long-running
 process with the Bash tool's background option, never `&`, `nohup`, `setsid`, a detach flag
 such as `docker … -d`, or another command that returns while what it started keeps running; if a
-step needs such a command, ask the coordinator. In Codex, ask the coordinator instead. Stop no background task, stop or remove no container, and search
+step needs such a command, including a recorded one, ask the coordinator and do not change it,
+and ask it before starting a compose project (`docker compose up`). In Codex, ask the coordinator instead. Stop no background task, stop or remove no container, and search
 for no process. The project's test commands, and the provisioning and clean-up the project
 profile records for them, run as the profile says. In your final report, list each background
-task id still running with its full command (secrets replaced), folder and reason." What the
+task id still running with its full command (secrets replaced), folder and reason, marking as
+theirs the ids your own agents listed." What the
 coordinator does with the listed ids is set by `.claude/rules/worktree-isolation.md` Rule 10.
 
 ## Worktree orchestration

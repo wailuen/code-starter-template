@@ -81,6 +81,7 @@ confirms them with the user and writes the operational detail to `deploy/deploym
 | --- | --- |
 | How a test database/service is provisioned | `<unset>` |
 | How orphaned test resources are cleaned up | `<unset>` |
+| Long-running processes and their ports | `<unset>` — read by `node .harness/bin/find-leftovers.mjs`; when filled in, write `ports: <ports the app, previews and end-to-end tests use>; compose project: <name>; label: <label test containers carry>` |
 
 ## Configuration
 
