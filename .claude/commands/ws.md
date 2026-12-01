@@ -77,11 +77,13 @@ waiting for you." Check each of these:
   command changes nothing. Anything about stopping them follows
   `.claude/rules/worktree-isolation.md` Rule 10. Tasks whose ids were lost when the conversation
   was shortened are not checked; say so rather than "none".
-- **Leftover processes** — run `node .harness/bin/find-leftovers.mjs` (it only lists) and show
-  each process or container it lists that this session did not start: what it is, how long it
-  has run and its folder, with the question whether to stop it. Also show what it says it could
-  not check. It cannot tell whether another session or the user still uses one, so stopping any
-  of them needs the user (Rule 10).
+- **Leftover processes** — run `node .harness/bin/find-leftovers.mjs` (it only lists). For each
+  process or container it lists that this session did not start, show what it is, when it
+  started, its folder and its command, and say it may belong to a session still running. Ask
+  whether to stop it, except for items Rule 10 § Asking to stop never offers and for port-only
+  matches ("may be another project's"): show those as information only. Show its section of
+  processes started by a running session as information only, and what it says it could not
+  check. Stopping any of them needs the user (Rule 10).
 - **Parked hotfix follow-ups** — parked proposals whose first line is `Source: hotfix <fix-id>`:
   that area shipped on an emergency review and still needs its full review through `/todos`.
 

@@ -310,10 +310,12 @@ another command that returns while what it started keeps running (`docker compos
 `pm2 start`, `brew services start`): those leave no task id. If a step needs such a command,
 including a recorded one such as a `docker compose up -d` start command, do not change it: ask
 the user to start it and, later, to stop it, as in Codex, and note it, with its command, folder
-and address, as a server the user started. Starting a compose project (`docker compose up`, even
-in the foreground) can replace containers another session runs; ask the user first. Note the
+and address, as a server the user started. Starting a compose project (`docker compose up` or
+`docker compose run`, even in the foreground, directly or through a package script or make
+target) can replace containers another session runs; ask the user first. Note the
 task id the tool returns with its command, folder and, once the server prints it, its address
-and port. If Docker or Podman is installed (`command -v docker`, `command -v podman`), list the
+and port. If Docker or Podman is installed (`command -v docker`, `command -v podman`, or a Docker
+socket exists at `/var/run/docker.sock` or `~/.docker/run/docker.sock`), list the
 running containers with each (`docker ps -q`, `podman ps -q`) just before you start it and again
 once it is up. In Codex no task handle is known to this harness (not tested): ask the user to
 start a server a step needs, and to stop it, and note it, with its command, folder and address,
@@ -357,16 +359,20 @@ before the stop and 1 after it (re-run the second check for up to a few seconds 
 closes). Any other pattern, or no `nc`, means you do not know: tell the user the address and
 folder. A task with no address or port (a watcher, a wait loop) has no port check; `TaskStop`'s
 result is what you report. If a start fails because the port is taken, tell the user too.
-Never look for the process yourself (`ps`, `lsof`, a port search).
+Never look for the process yourself (`ps`, `lsof`, a port search); `node .harness/bin/find-leftovers.mjs`
+may list it, for the user to decide.
 
 **Asking to stop.** Number each item and stop only the ones the user names. For a task, give its
 task id, command and folder. For a container, its id, name and folder; say another session may
 be using it, that stopping can delete data in it, and that removing it (`docker compose down`,
 `docker rm`) deletes everything stored inside it. A PID comes only from the user, or from a
 search the user asked for after you explained it: give its start time, folder and full command
-and say it may belong to another session still running; right before stopping, re-read
-`ps -o lstart=,command= -p <pid>` and stop only when both still match, with the plain signal to
-that one PID (`kill <pid>`), never `kill -9`, a process group or a name. In Codex, ask the user to
+and say it may belong to another session still running. A process
+`node .harness/bin/find-leftovers.mjs` listed counts as such a search once the user asks about it;
+the script prints each process's start time, folder and command. Right before stopping, re-read
+`ps -o lstart=,command= -p <pid>` and stop only when the start time still matches and the command
+still matches what was listed (where the listing shows `***`, a secret was replaced), with the
+plain signal to that one PID (`kill <pid>`), never `kill -9`, a process group or a name. In Codex, ask the user to
 stop it themselves. Never remove volumes (`docker compose down -v`, `docker rm -v`, a project's
 data-reset command) without the user's explicit yes to deleting that data. Never offer another
 project's process, a live Claude Code or Codex session, or a terminal host such as tmux or
