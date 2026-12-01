@@ -100,7 +100,7 @@ the project edits:
 
 | File | What to do |
 | --- | --- |
-| `.claude/settings.json` | Merge as in step 1, leaving `Read(!**/.env.example)` out again if the project left it out. Also remove each entry that the older harness's file has and the newer one does not; keep the project's own entries. To tell an entry the project added itself from one the older harness added, look at the project's settings file from before it adopted the harness, in git history; this matters most for an entry that starts with `!`. |
+| `.claude/settings.json` | Merge as in step 1, leaving `Read(!**/.env.example)` out again if the project left it out. Also remove each entry that the older harness's file has and the newer one does not; keep the project's own entries. To tell an entry the project added itself from one the older harness added, look at the project's settings file from before it adopted the harness, in git history; this matters most for an entry that starts with `!`. When you cannot tell, remove a `!` entry the newer harness dropped, and keep a plain deny entry. |
 | `.claude/CLAUDE.md`, root `AGENTS.md` | Keep the project's file; bring over new harness lines by hand. |
 | `.harness/guides/project-profile.md` | Keep the project's values; add any new rows or sections from the newer file. |
 | `.harness/manifest.json` | Take the newer file, then reapply the project's own changes (for example `grandfather_pin`, or Codex models under `codex`). |

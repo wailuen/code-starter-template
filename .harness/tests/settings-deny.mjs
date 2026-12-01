@@ -7,6 +7,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { existsSync, readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
+import { execFileSync } from "node:child_process";
 
 // The harness's entries, kept here on purpose: a test that read them from the file it checks
 // could never fail. Keep this list in step with `.claude/settings.json` in the harness.
@@ -44,18 +45,36 @@ test("the repository's .claude/settings.json parses and holds the harness deny e
   assert.deepEqual(settingsProblems(readFileSync(path, "utf8")), []);
 });
 
-// Only in the harness's own repository, marked by HARNESS-SOURCE.md at the root (projects do not
-// copy it): the settings file must hold exactly REQUIRED and OPTIONAL, so a harness entry added to
-// one but not the other fails here. A project's merged file holds its own entries too, so there
-// the test is skipped, and says so.
+// Only in the harness's own repository: the settings file must hold exactly REQUIRED and
+// OPTIONAL, so a harness entry added to one but not the other fails here. HARNESS-SOURCE.md at the
+// root names that repository; the check runs only when the file is present and the `origin`
+// remote is that repository. A project made by copying the whole repository (GitHub's "Use this
+// template") has another origin, and a project's merged file holds its own entries, so there the
+// test is skipped, and says why.
+function harnessSourceSkipReason() {
+  const marker = fileURLToPath(new URL("../../HARNESS-SOURCE.md", import.meta.url));
+  if (!existsSync(marker)) return "not the harness repository (no HARNESS-SOURCE.md at the root)";
+  const name = /^Repository: (\S+)$/m.exec(readFileSync(marker, "utf8"))?.[1];
+  if (!name) return "HARNESS-SOURCE.md names no repository";
+  let origin = "";
+  try {
+    origin = execFileSync("git", ["remote", "get-url", "origin"], { cwd: fileURLToPath(new URL("../..", import.meta.url)), encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] }).trim();
+  } catch {
+    return "no origin remote, so not the harness repository";
+  }
+  const originName = origin.replace(/\.git$/, "").split(/[/:]/).slice(-2).join("/");
+  return originName === name ? null : `origin is ${originName}, not ${name}, so not the harness repository`;
+}
+
 test("in the harness repository, .claude/settings.json holds exactly the expected entries", (t) => {
-  if (!existsSync(fileURLToPath(new URL("../../HARNESS-SOURCE.md", import.meta.url)))) {
-    t.skip("not the harness repository (no HARNESS-SOURCE.md at the root)");
+  const reason = harnessSourceSkipReason();
+  if (reason) {
+    t.skip(reason);
     return;
   }
   const deny = JSON.parse(readFileSync(fileURLToPath(new URL("../../.claude/settings.json", import.meta.url)), "utf8")).permissions.deny;
   const expected = [...REQUIRED, ...OPTIONAL];
-  assert.deepEqual(deny.filter((e) => !expected.includes(e)), [], "entries in .claude/settings.json missing from this test's lists (or delete HARNESS-SOURCE.md if this is a project, not the harness)");
+  assert.deepEqual(deny.filter((e) => !expected.includes(e)), [], "entries in .claude/settings.json missing from this test's lists");
   assert.deepEqual(expected.filter((e) => !deny.includes(e)), [], "entries in this test's lists missing from .claude/settings.json");
 });
 
