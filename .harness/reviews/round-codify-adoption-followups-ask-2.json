@@ -1,0 +1,11 @@
+{
+  "branch": "docs/codify-adoption-followups-ask",
+  "round": 2,
+  "head": "f67ea50defb4aec0b1aa4f58f26fa3398f5a457d",
+  "expected_reviewers": ["correctness", "security"],
+  "reviewers": [
+    {"id": "correctness", "verdict": "CLEAR", "evidence": ".harness/reviews/codify-adoption-followups-ask-correctness-r2.md"},
+    {"id": "security", "verdict": "NOT_CLEAR", "evidence": ".harness/reviews/codify-adoption-followups-ask-security-r2.md"}
+  ],
+  "root_causes": ["security-r2-finding-1"]
+}
