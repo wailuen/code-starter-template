@@ -185,13 +185,16 @@ A security exception requires the user's written approval — a named person, re
 ## Enforcement
 
 In Claude Code, `.claude/settings.json` denies the Read, Write and Edit tools on `.env` files:
-`.env`, `.env.*` and `.envrc` in the project, with `.env.example` left readable, and the common
+`.env`, `.env.*` and `.envrc` in the project, with `.env.example` left readable (unless the
+project chose to refuse it, `.harness/README.md` § Starting a new project), and the common
 `.env` names in other folders, such as sibling worktrees. The file itself is the exact list. The
 names also match folders, so it can refuse files inside a folder with one of those names, such
 as a Python virtual environment folder named `.env`. It is a guardrail, not a security boundary:
 a session started in a subfolder of the project does not load it; it does not cover Bash (Claude
 Code refuses some commands that read the file, such as `cat .env`, but other commands still read
-it); and it does not cover other secret files such as keys or cloud credentials.
+it); it does not cover other secret files such as keys or cloud credentials; and one value
+Claude Code rejects anywhere in the file, even in an unrelated setting, can turn the whole list
+off (`.harness/README.md` § Starting a new project, step 3, checks this live).
 
 No hook checks the rules above. Catching a violation depends on the agent applying the rule and
 on code review. Any project guard scripts that do enforce part of this rule (secret scanning,

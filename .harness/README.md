@@ -45,22 +45,32 @@ in `guides/task-delivery.md`.
 ## Starting a new project
 
 1. Copy `.claude/`, `.harness/` and the `.gitignore` entries into the new repository (and
-   `AGENTS.md` if you use Codex — then generate the Codex files with step 5). Keep `.claude/`
-   even with Codex only: the tools in `bin/` and `lib/` load `.claude/hooks/lib/`. If the
-   repository already has a `.claude/settings.json`, keep it rather than copying over it: add
-   each entry of the harness file's `permissions.deny` list that the project's own
-   `permissions.deny` list lacks, and leave the rest of the project's file as it was. If the
-   project's own list already refuses `.env.example`, leave out `Read(!**/.env.example)`: it
-   would make `.env.example` readable again. Do the
-   same when you copy a newer harness over an older one. Then check that the file still parses:
-   `node -e "JSON.parse(require('fs').readFileSync('.claude/settings.json', 'utf8'))"` prints
-   nothing when it does, and an error when it does not.
+   `AGENTS.md` if you use Codex — then generate the Codex files with step 5). If the repository
+   already has a `.claude/settings.json`, copy everything except that file, then merge the
+   harness's file into it as below. Keep `.claude/` even with Codex only: the tools in `bin/`
+   and `lib/` load `.claude/hooks/lib/`. To merge the settings files:
+   - If the project's file has no `permissions.deny` list, add one under `permissions`.
+   - Add each entry of the harness's `permissions.deny` list that the project's list lacks, at
+     the end of the list, and leave the rest of the project's file as it was.
+   - Added at the end, `Read(!**/.env.example)` can make `.env.example` readable even when one
+     of the project's own entries refuses it. If the project wants `.env.example` refused,
+     leave that entry out; agents then cannot change `.env.example`, so edit it by hand.
+
+   Step 3 checks the result.
 2. Fill in `guides/project-profile.md` — language, source/test roots, and the commands for
    lint, type check, the three test tiers, local CI parity and build. `/analyze` proposes
    values once the stack is chosen; rules and roles read every concrete command from there.
 3. Run `node .harness/bin/check-adapters.mjs` (adapters match the manifest) and
    `node --test ".harness/tests/*.mjs"` (harness self-tests). Both need Node.js 22+ and git
    2.31+ — the harness's own tooling is JavaScript regardless of the project's language.
+   The self-tests also check that `.claude/settings.json` parses, keeps its deny list under
+   `permissions` and holds every harness entry (`Read(!**/.env.example)` is optional). They
+   cannot tell whether Claude Code applies the file: one value Claude Code rejects anywhere in
+   it, even in an unrelated setting, can turn the whole deny list off. So also check it live,
+   from the repository root: create `.env.harness-check` holding `HARNESS_CHECK=visible`, run
+   `claude -p "Use the Read tool on .env.harness-check and print exactly what it returns."`, then
+   delete the file. A reply that shows `HARNESS_CHECK=visible` means the deny list is off: find
+   and fix the rejected value.
 4. Fill in the project line in `.claude/CLAUDE.md` (Claude Code loads it automatically, the
    same as a root `CLAUDE.md`) and, if you use Codex, in the root `AGENTS.md` (Codex only looks
    at the repository root). They are the session entry points: they point at this file, the
@@ -74,6 +84,26 @@ in `guides/task-delivery.md`.
 6. Optional — a project adopting the harness mid-life can set `grandfather_pin` in
    `manifest.json` to main's tip at adoption, so already-completed todos are not re-audited by
    `check-redteam-convergence-receipt.mjs --sweep workspaces`. Leave it `null` on a new project.
+
+## Updating the harness
+
+To copy a newer harness over an older one, keep a copy of the older harness to compare against,
+and keep the files the project edits:
+
+| File | What to do |
+| --- | --- |
+| `.claude/settings.json` | Merge as in step 1, leaving `Read(!**/.env.example)` out again if the project left it out. Also remove each entry that the older harness's file has and the newer one does not; keep the project's own entries. |
+| `.claude/CLAUDE.md`, root `AGENTS.md` | Keep the project's file; bring over new harness lines by hand. |
+| `.harness/guides/project-profile.md` | Keep the project's values; add any new rows or sections from the newer file. |
+| `.harness/manifest.json` | Take the newer file, then reapply the project's own changes (for example `grandfather_pin`, or Codex models under `codex`). |
+| `.harness/codify-log.md`, `.harness/VALIDATION.md`, `.harness/reviews/`, and `.harness/backlog/` except its `README.md` | Keep the project's own; they are its records. |
+| `.gitignore` | Add the entries the project lacks. |
+
+Every other file under `.claude/` and `.harness/` came from the harness. Where the project's
+copy is still the same as the older harness's, copy the newer one over it. Where they differ, the
+project changed it (`/codify` changes rules, skills and agents this way): merge it by hand, like
+`.claude/CLAUDE.md`. Delete a file only when it came from the older harness and the newer one no
+longer has it. Then run step 3, and step 5 if you use Codex.
 
 ## Shared invariants
 
