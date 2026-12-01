@@ -1,0 +1,13 @@
+{
+  "branch": "docs/codify-stop-own-tasks-ask",
+  "round": 4,
+  "head": "f5144469245639a75717801336caf7413fffac6b",
+  "debug": true,
+  "replan": ".harness/reviews/replan-codify-stop-own-tasks-ask-4.md",
+  "expected_reviewers": ["correctness-debug", "security-debug"],
+  "reviewers": [
+    {"id": "correctness-debug", "verdict": "NOT_CLEAR", "evidence": ".harness/reviews/codify-stop-own-tasks-ask-correctness-debug-r4.md"},
+    {"id": "security-debug", "verdict": "NOT_CLEAR", "evidence": ".harness/reviews/codify-stop-own-tasks-ask-security-debug-r4.md"}
+  ],
+  "root_causes": ["test-provisioning-detached-start", "sec-own-indirect-container", "sec-own-canonical-list-drift"]
+}

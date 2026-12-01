@@ -1,0 +1,12 @@
+{
+  "branch": "docs/codify-stop-own-tasks-ask",
+  "round": 6,
+  "head": "3a6a54af8eaf806ca212506eefdc4d850f2d1d20",
+  "expected_reviewers": ["correctness", "security"],
+  "reviewers": [
+    {"id": "correctness", "verdict": "CLEAR", "evidence": ".harness/reviews/codify-stop-own-tasks-ask-correctness-r6.md"},
+    {"id": "security", "verdict": "NOT_CLEAR", "evidence": ".harness/reviews/codify-stop-own-tasks-ask-security-r6.md"}
+  ],
+  "root_causes": ["sec-own-agent-stop-exemption"],
+  "escalation_accepts": {"acceptor": "wailuen", "record": ".harness/reviews/accept-codify-stop-own-tasks-ask-6.md"}
+}
