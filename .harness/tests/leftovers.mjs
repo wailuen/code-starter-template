@@ -14,7 +14,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 
 const require = createRequire(import.meta.url);
-const { parseSnapshot, parseCommands, parseLsofFields, parseLaunchctl, protectedKind, classify, parseProfileRow } = require("../lib/leftovers.cjs");
+const { parseSnapshot, parseCommands, parseLsofFields, decodeLsofName, undecodedName, parseLaunchctl, protectedKind, classify, parseProfileRow } = require("../lib/leftovers.cjs");
 const SCRIPT = fileURLToPath(new URL("../bin/find-leftovers.mjs", import.meta.url));
 
 const MAIN = "/home/u/app";
@@ -240,18 +240,109 @@ test("live: a process in a project folder with non-English letters is listed, in
   const root = path.join(base, "café-プロジェクト");
   mkdirSync(root);
   const k = spawn(process.execPath, ["-e", "console.log('ready'); setInterval(() => {}, 1000)"], { cwd: root, stdio: ["ignore", "pipe", "ignore"] });
+  // A second process runs elsewhere and only names the folder in its command line.
+  const named = spawn(process.execPath, ["-e", "console.log('ready'); setInterval(() => {}, 1000)", path.join(root, "x")], { cwd: base, stdio: ["ignore", "pipe", "ignore"] });
+  try {
+    for (const p of [k, named]) await new Promise((resolve, reject) => { p.stdout.once("data", resolve); p.once("error", reject); });
+    for (const [LANG, extra] of [[undefined], ["C"], ["ja_JP.UTF-8"], [undefined, { LANG: "xx_XX.MISSING" }], [undefined, { LC_MESSAGES: "xx_XX.MISSING" }]]) {
+      const env = { ...process.env };
+      for (const k of Object.keys(env)) if (k === "LANG" || k.startsWith("LC_")) delete env[k];
+      if (LANG) { env.LANG = LANG; env.LC_ALL = LANG; }
+      Object.assign(env, extra);
+      const got = JSON.parse(execFileSync(process.execPath, [SCRIPT, "--json", "--root", root], { encoding: "utf8", env }));
+      for (const p of [k, named]) assert.ok([...got.offered, ...got.information].some((q) => q.pid === p.pid), `${p === k ? "folder" : "command"} match not listed with LANG=${LANG} ${JSON.stringify(extra || {})}`);
+    }
+  } finally {
+    k.kill();
+    named.kill();
+    rmSync(base, { recursive: true, force: true });
+  }
+});
+
+test("lsof escapes in folder names are decoded; what cannot be decoded is flagged", () => {
+  assert.equal(decodeLsofName("/home/u/proj\\\\back"), "/home/u/proj\\back");
+  assert.equal(decodeLsofName("/home/u/proj\\ttab\\nline\\rcr"), "/home/u/proj\ttab\nline\rcr");
+  assert.equal(decodeLsofName("/home/u/caf\\xc3\\xa9-\\xe3\\x83\\x97"), "/home/u/café-プ");
+  assert.equal(decodeLsofName("/home/u/\\\\x41"), "/home/u/\\x41");
+  assert.deepEqual(parseLsofFields("p7\nn/home/u/app\\\\x\\tz").get(7), ["/home/u/app\\x\tz"]);
+  assert.ok(undecodedName(decodeLsofName("/home/u/a\\xffb")));
+  assert.ok(undecodedName("/home/u/a^Ab"));
+  assert.ok(!undecodedName("/home/u/café\\back\ttab"));
+});
+
+// Starts an idle process in `cwd`, runs `fn`, then stops it and removes `base`.
+async function withIdle(base, cwd, fn) {
+  const k = spawn(process.execPath, ["-e", "console.log('ready'); setInterval(() => {}, 1000)"], { cwd, stdio: ["ignore", "pipe", "ignore"] });
   try {
     await new Promise((resolve, reject) => { k.stdout.once("data", resolve); k.once("error", reject); });
-    for (const LANG of [undefined, "C", "ja_JP.UTF-8"]) {
-      const env = { ...process.env };
-      if (LANG) { env.LANG = LANG; env.LC_ALL = LANG; }
-      const got = JSON.parse(execFileSync(process.execPath, [SCRIPT, "--json", "--root", root], { encoding: "utf8", env }));
-      assert.ok([...got.offered, ...got.information].some((p) => p.pid === k.pid), `not listed with LANG=${LANG}`);
-    }
+    return await fn(k.pid);
   } finally {
     k.kill();
     rmSync(base, { recursive: true, force: true });
   }
+}
+const listedIn = (got, pid) => [...got.offered, ...got.information].some((p) => p.pid === pid);
+
+test("live: a project folder with a backslash, tab or line break in its name is listed", { skip: live }, async () => {
+  for (const name of ["proj\\back", "proj\ttab", "proj\nline"]) {
+    const base = realpathSync(mkdtempSync(path.join(tmpdir(), "leftovers-")));
+    const root = path.join(base, name);
+    mkdirSync(root);
+    await withIdle(base, root, (pid) => {
+      const got = JSON.parse(execFileSync(process.execPath, [SCRIPT, "--json", "--root", root], { encoding: "utf8" }));
+      assert.ok(listedIn(got, pid), `not listed: ${JSON.stringify(name)}`);
+      assert.deepEqual(got.notChecked.filter((n) => /could not be read exactly/.test(n)), []);
+    });
+  }
+});
+
+test("live: an lsof that escapes non-English letters still matches; a control character is reported under Not checked", { skip: live }, async () => {
+  const lsofPath = execFileSync("sh", ["-c", "command -v lsof || true"], { encoding: "utf8" }).trim();
+  if (!lsofPath) return;
+  for (const [name, expectListed] of [["café-プロジェクト", true], ["proj\x01ctl", false]]) {
+    const base = realpathSync(mkdtempSync(path.join(tmpdir(), "leftovers-")));
+    const root = path.join(base, name);
+    mkdirSync(root);
+    const bin = path.join(base, "bin");
+    mkdirSync(bin);
+    writeFileSync(path.join(bin, "lsof"), `#!/bin/sh\nLC_ALL=C exec ${JSON.stringify(lsofPath)} "$@"\n`, { mode: 0o755 });
+    await withIdle(base, root, (pid) => {
+      const got = JSON.parse(execFileSync(process.execPath, [SCRIPT, "--json", "--root", root], { encoding: "utf8", env: { ...process.env, PATH: `${bin}:${process.env.PATH}` } }));
+      const noted = got.notChecked.some((n) => /could not be read exactly/.test(n));
+      if (expectListed) assert.ok(listedIn(got, pid) && !noted, `${name}: listed=${listedIn(got, pid)} noted=${noted}`);
+      else assert.ok(listedIn(got, pid) || noted, `${JSON.stringify(name)}: hidden with no note`);
+    });
+  }
+});
+
+test("live: when ps prints non-English letters as escape codes, Not checked says command lines may not have matched", { skip: live }, () => {
+  const psPath = execFileSync("sh", ["-c", "command -v ps"], { encoding: "utf8" }).trim();
+  const base = realpathSync(mkdtempSync(path.join(tmpdir(), "leftovers-")));
+  try {
+    // A copy of the script in a folder with non-English letters, and a `ps` forced to the C setting.
+    const copy = path.join(base, "café-copy", ".harness");
+    for (const d of ["bin", "lib"]) mkdirSync(path.join(copy, d), { recursive: true });
+    writeFileSync(path.join(copy, "bin/find-leftovers.mjs"), readFileSync(SCRIPT));
+    writeFileSync(path.join(copy, "lib/leftovers.cjs"), readFileSync(new URL("../lib/leftovers.cjs", import.meta.url)));
+    const bin = path.join(base, "bin");
+    mkdirSync(bin);
+    writeFileSync(path.join(bin, "ps"), `#!/bin/sh\nLC_ALL=C exec ${JSON.stringify(psPath)} "$@"\n`, { mode: 0o755 });
+    const run = (env) => JSON.parse(execFileSync(process.execPath, [path.join(copy, "bin/find-leftovers.mjs"), "--json", "--root", path.join(base, "empty")], { encoding: "utf8", env })).notChecked.some((n) => /^command lines:/.test(n));
+    assert.equal(run(process.env), false, "noted with the normal ps");
+    assert.equal(run({ ...process.env, PATH: `${bin}:${process.env.PATH}` }), true, "not noted with a ps that prints escape codes");
+  } finally {
+    rmSync(base, { recursive: true, force: true });
+  }
+});
+
+test("live: a --root typed in the other Unicode form of the folder name still matches", { skip: live }, async () => {
+  const base = realpathSync(mkdtempSync(path.join(tmpdir(), "leftovers-")));
+  const stored = path.join(base, "cafe\u0301");
+  mkdirSync(stored);
+  await withIdle(base, stored, (pid) => {
+    const got = JSON.parse(execFileSync(process.execPath, [SCRIPT, "--json", "--root", path.join(base, "caf\u00e9")], { encoding: "utf8" }));
+    assert.ok(listedIn(got, pid), "not listed when --root uses the composed form");
+  });
 });
 
 test("live: an empty project folder gives \"None running\"", { skip: process.platform === "win32" ? "not on Windows" : false }, () => {

@@ -36,7 +36,22 @@ function parseCommands(text) {
   return out;
 }
 
-// `lsof -F pn` output (lines "p<pid>" then "n<name>") → Map pid → [names]
+// `lsof` prints some characters in names as escapes: "\\" for a backslash, "\t", "\n", "\r",
+// "\b", "\f", and "\xNN" for each byte it will not print (non-English letters under a C
+// language setting). Decode them so a folder with such a name still matches; runs of "\xNN" are
+// read as UTF-8. Anything that cannot be decoded is left in place (see `undecodedName`).
+const LSOF_ESCAPES = { "\\": "\\", t: "\t", n: "\n", r: "\r", b: "\b", f: "\f" };
+function decodeLsofName(name) {
+  return String(name).replace(/((?:\\x[0-9a-fA-F]{2})+)|\\([\\tnrbf])/g, (m, hex, ch) =>
+    hex ? Buffer.from(hex.replace(/\\x/g, ""), "hex").toString("utf8") : LSOF_ESCAPES[ch]);
+}
+// A decoded name that may still differ from the real one: bytes that were not UTF-8, or a
+// control character `lsof` printed as "^" and a letter (a literal "^" in a name looks the same).
+function undecodedName(name) {
+  return /\uFFFD|\^[@A-Z[\\\]^_?]/.test(String(name));
+}
+
+// `lsof -F pn` output (lines "p<pid>" then "n<name>") → Map pid → [names], names decoded
 function parseLsofFields(text) {
   const out = new Map();
   let pid = null;
@@ -45,7 +60,7 @@ function parseLsofFields(text) {
       pid = Number(line.slice(1));
       if (!out.has(pid)) out.set(pid, []);
     } else if (line.startsWith("n") && pid !== null) {
-      out.get(pid).push(line.slice(1));
+      out.get(pid).push(decodeLsofName(line.slice(1)));
     }
   }
   return out;
@@ -202,4 +217,4 @@ function parseProfileRow(profileText) {
   return { ports, composeProject, label };
 }
 
-module.exports = { parseSnapshot, parseCommands, parseLsofFields, parseLaunchctl, hasTerminal, protectedKind, isStarter, classify, parseProfileRow };
+module.exports = { parseSnapshot, parseCommands, parseLsofFields, decodeLsofName, undecodedName, parseLaunchctl, hasTerminal, protectedKind, isStarter, classify, parseProfileRow };
