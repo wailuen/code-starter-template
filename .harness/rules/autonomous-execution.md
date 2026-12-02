@@ -160,7 +160,8 @@ Destructive or exposing actions:
   above);
 - killing processes you did not start, or overwriting uncommitted changes you did not make;
 - stopping any process, background task, container or dispatched agent, or deleting data one
-  holds, including one this session or an agent it dispatched started, other than the one stop
+  holds or held (a container volume left after its container is gone, a data-reset command),
+  including one this session or an agent it dispatched started, other than the one stop
   `.claude/rules/worktree-isolation.md` Rule 10 allows without a question (read Rule 10 before
   starting or stopping one). The project's test
   commands, and the provisioning and clean-up the project profile records for them, run as the

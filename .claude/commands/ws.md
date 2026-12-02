@@ -72,11 +72,17 @@ waiting for you." Check each of these:
 - **External setup the next wave needs** — any credential or account the plan asked the user
   for (`.harness/guides/task-delivery.md` § Before a wave starts) and not yet provided.
 - **Background tasks still running** — list this session's background tasks and the task ids
-  its agents listed, each numbered with its task id, command (secrets replaced) and folder
-  (only listed here; this command changes nothing). Anything about stopping them follows
-  `.claude/rules/worktree-isolation.md` Rule 10. Leftovers from earlier sessions, and tasks
-  whose ids were lost when the conversation was shortened, are not checked yet; say so rather
-  than "none".
+  its agents listed, each numbered with its task id, command (secrets replaced) and folder, and
+  any server you asked the user to start (no task id; give its address). Only listed here; this
+  command changes nothing. Anything about stopping them follows
+  `.claude/rules/worktree-isolation.md` Rule 10. Tasks whose ids were lost when the conversation
+  was shortened are not checked; say so rather than "none".
+- **Leftover processes** — run `node .harness/bin/find-leftovers.mjs` (it only lists). For each
+  process it lists under "Offered" and each container, show its process id (or container name),
+  start time, program and which project folder it matched, say it may belong to a session still
+  running, and ask whether to stop it. Show its "Information only" items and what it says it could
+  not check as information, with no question. It prints no command lines; if the user wants one,
+  they run `ps -ww -o command= -p <pid>` themselves. Stopping any of them needs the user (Rule 10).
 - **Parked hotfix follow-ups** — parked proposals whose first line is `Source: hotfix <fix-id>`:
   that area shipped on an emergency review and still needs its full review through `/todos`.
 

@@ -296,23 +296,33 @@ without the user.
 **Out of scope.** The project's own test commands, and the provisioning, teardown and orphan
 clean-up steps the project profile records for them (together, "the project's test steps"), are
 not covered by this rule: they run as `.harness/guides/task-delivery.md` and
-`.harness/guides/project-profile.md` § Test infrastructure say, under § What needs the user
-exactly as before this rule existed. The profile's "Start the app locally" command is not a test
-step, so a server it starts is covered by this rule. Finding
-leftovers from earlier sessions is not covered either: there is no reliable way in this harness
-to tell this project's abandoned processes from ones another session or the user is still using
-(tracked at https://github.com/wailuen/code-starter-template/issues/11). Do not improvise one from
-`ps`, `lsof` or a port.
+`.harness/guides/project-profile.md` § Test infrastructure say, under
+`.harness/rules/autonomous-execution.md` § What needs the user exactly as before this rule existed. The profile's "Start the app locally" command is not a test
+step, so a server it starts is covered by this rule. Leftovers from earlier sessions are found
+only with `node .harness/bin/find-leftovers.mjs`, which lists this project's processes and
+containers and changes nothing. It offers a process only when the process that started its
+tree has ended and nothing in that tree has a terminal; it shows the rest as information. An
+offered process can still belong to a running program or session that left it in the background
+(a detached start, or a helper a program backgrounds itself), so stopping anything it lists needs
+the user. Do not improvise another
+search from `ps`, `lsof` or a port.
 
 **Starting (Claude Code).** Start a long-running process with the Bash tool's background option
 (`run_in_background`), never with `&`, `nohup`, `setsid`, a detach flag such as `docker … -d`, or
 another command that returns while what it started keeps running (`docker compose start`,
-`pm2 start`, `brew services start`): those leave no task id. If a step needs a server that only
-such a command starts, ask the user to start it and, later, to stop it, as in Codex. Note the
+`pm2 start`, `brew services start`): those leave no task id. If a step needs such a command,
+including a recorded one such as a `docker compose up -d` start command, do not change it: ask
+the user to start it and, later, to stop it, as in Codex, and note it, with its command, folder
+and address, as a server the user started. Starting a compose project (`docker compose up` or
+`docker compose run`, even in the foreground, directly or through a package script or make
+target) can replace containers another session runs; ask the user first. Note the
 task id the tool returns with its command, folder and, once the server prints it, its address
-and port. If Docker is installed, list the running containers (`docker ps -q`) just before you
-start it and again once it is up. In Codex no task handle is known to this harness (not tested):
-ask the user to start a server a step needs, and to stop it.
+and port. If Docker or Podman is installed (`command -v docker`, `command -v podman`, or a Docker
+socket exists at `/var/run/docker.sock` or `~/.docker/run/docker.sock`), list the
+running containers with each (`docker ps -q`, `podman ps -q`) just before you start it and again
+once it is up. In Codex no task handle is known to this harness (not tested): ask the user to
+start a server a step needs, and to stop it, and note it, with its command, folder and address,
+as a server the user started.
 
 **The one stop that needs no question.** The session that holds a background task id (the
 coordinator) may stop it with `TaskStop` when the step that needed it is done and the user is not
@@ -321,13 +331,17 @@ using it (if you are not sure, ask), if all of these hold:
 - the tool returned the id to the coordinator's own call, or an agent it dispatched reported the
   id with its full command and folder, and that command is one the coordinator told the agent to
   run (its own words, or a project-profile command it named);
+- for a reported id, it is not one returned to the coordinator's own calls or given by it to an
+  agent; if you cannot tell (ids lost when the conversation was shortened), it is not this case;
 - no container is involved: neither the command nor any script it runs (`npm run …`, `make …`,
   a compose file — read them) calls `docker`, `docker compose`, `podman` or `kubectl`, or uses a
   tool or framework that starts containers for it (Testcontainers, Quarkus Dev Services, Spring
-  Boot's Docker Compose support, .NET Aspire, skaffold); and, for its own task, `docker ps -q`
-  printed the same list at the start, once it was up and just before the stop (if it failed
-  because Docker is not running, it failed the same way all three times). If you cannot tell, it
-  is not this case.
+  Boot's Docker Compose support, .NET Aspire, skaffold); and, for its own task, each container
+  list from Starting printed the same list at the start, once it was up and just before the stop
+  (if neither Docker nor Podman is installed, this check does not apply; if a list failed because
+  the tool is not running, it failed the same way all three times). With any other container
+  tool installed (for example nerdctl or Finch), it is not this case. If you cannot tell, it is
+  not this case.
 
 `TaskStop` returns the command of the task it stopped. For a reported id this is the only check
 that the id matches the agent's report, and it comes after the stop; that `TaskStop` reaches
@@ -348,21 +362,26 @@ before the stop and 1 after it (re-run the second check for up to a few seconds 
 closes). Any other pattern, or no `nc`, means you do not know: tell the user the address and
 folder. A task with no address or port (a watcher, a wait loop) has no port check; `TaskStop`'s
 result is what you report. If a start fails because the port is taken, tell the user too.
-Never look for the process yourself (`ps`, `lsof`, a port search).
+Never look for the process yourself (`ps`, `lsof`, a port search); `node .harness/bin/find-leftovers.mjs`
+may list it, for the user to decide.
 
 **Asking to stop.** Number each item and stop only the ones the user names. For a task, give its
 task id, command and folder. For a container, its id, name and folder; say another session may
 be using it, that stopping can delete data in it, and that removing it (`docker compose down`,
 `docker rm`) deletes everything stored inside it. A PID comes only from the user, or from a
 search the user asked for after you explained it: give its start time, folder and full command
-and say it may belong to another session still running; right before stopping, re-read
-`ps -o lstart=,command= -p <pid>` and stop only when both still match, with the plain signal to
-that one PID (`kill <pid>`), never `kill -9`, a process group or a name. In Codex, ask the user to
+and say it may belong to another session still running. A process
+`node .harness/bin/find-leftovers.mjs` listed under "Offered" counts as such a search once the
+user asks about it: give its start time, program and matched folder instead of a full command
+(the script prints no command lines). Right before stopping it, run
+`node .harness/bin/find-leftovers.mjs --check <pid> --started "<start time>" --program <program>`
+and stop only when it prints `same`; for any other PID, re-read `ps -o lstart=,command= -p <pid>`
+and stop only when both still match. Stop with the plain signal to that one PID (`kill <pid>`), never `kill -9`, a process group or a name. In Codex, ask the user to
 stop it themselves. Never remove volumes (`docker compose down -v`, `docker rm -v`, a project's
 data-reset command) without the user's explicit yes to deleting that data. Never offer another
-project's process, a live Claude Code or Codex session, or a terminal host such as tmux or
-screen (stopping it closes every window inside it). Wherever a command is listed — in a report,
-a question or `.session-notes` — replace any secret in it as `.claude/rules/security.md`
+project's process, a live Claude Code or Codex session, a terminal host such as tmux or
+screen (stopping it closes every window inside it), an editor, or an interactive shell. Wherever
+a command is listed — in a report, a question or `.session-notes` — replace any secret in it as `.claude/rules/security.md`
 § MUST NOT, "Redact secrets in review reports and receipts", describes. Task ids lost when the
 conversation was shortened or resumed are treated as unrecoverable (not tested); what they
 covered is a leftover from an earlier session.
