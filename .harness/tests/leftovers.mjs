@@ -102,6 +102,15 @@ test("a copied or mirrored folder, a command-only match and another user's proce
   assert.match(r.information.find((p) => p.pid === 83).reason, /another user/);
 });
 
+test("an orphaned top that only names the project in its command, but runs elsewhere, makes its tree information", () => {
+  const r = world([
+    [90, 1, "??", "node", "node /home/u/app/scripts/runner.js", "/tmp"],
+    [91, 90, "??", "node", "node server.js", MAIN],
+  ]);
+  assert.deepEqual(r.offered, []);
+  assert.match(r.information.find((p) => p.pid === 91).reason, /not this project's/);
+});
+
 test("a project process whose starter still runs outside the project, with no terminal, is information", () => {
   const r = world([
     [70, 1, "??", "node", "PM2 v5: God Daemon", "/home/u"],
@@ -222,6 +231,25 @@ test("live: the process list is read the same in any language setting", { skip: 
       assert.ok(!/could not be read/.test(text), `${LANG}: ${text}`);
     }
   } finally {
+    rmSync(base, { recursive: true, force: true });
+  }
+});
+
+test("live: a process in a project folder with non-English letters is listed, in any language setting", { skip: live }, async () => {
+  const base = realpathSync(mkdtempSync(path.join(tmpdir(), "leftovers-")));
+  const root = path.join(base, "café-プロジェクト");
+  mkdirSync(root);
+  const k = spawn(process.execPath, ["-e", "console.log('ready'); setInterval(() => {}, 1000)"], { cwd: root, stdio: ["ignore", "pipe", "ignore"] });
+  try {
+    await new Promise((resolve, reject) => { k.stdout.once("data", resolve); k.once("error", reject); });
+    for (const LANG of [undefined, "C", "ja_JP.UTF-8"]) {
+      const env = { ...process.env };
+      if (LANG) { env.LANG = LANG; env.LC_ALL = LANG; }
+      const got = JSON.parse(execFileSync(process.execPath, [SCRIPT, "--json", "--root", root], { encoding: "utf8", env }));
+      assert.ok([...got.offered, ...got.information].some((p) => p.pid === k.pid), `not listed with LANG=${LANG}`);
+    }
+  } finally {
+    k.kill();
     rmSync(base, { recursive: true, force: true });
   }
 });

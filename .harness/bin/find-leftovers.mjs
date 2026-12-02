@@ -10,8 +10,9 @@
  * "This project" is the main checkout (found from any worktree with
  * `git rev-parse --git-common-dir`, or `--root`) and its sibling worktree folder
  * `<parent>/.<name>-wt/`. A process matches when its working folder is inside them, its command
- * line names a path inside them, or it listens on a port the project profile's
- * "Long-running processes" row names.
+ * line names a path inside them (the path must start a word and continue with "/", a quote or
+ * the end of the line, so "<root> copy/x" and a bare "<root>" followed by a space do not count),
+ * or it listens on a port the project profile's "Long-running processes" row names.
  *
  * Each match is either OFFERED or INFORMATION, decided from the process tree:
  *   - offered: it runs in this project's folders and belongs to this user; the top of its tree has
@@ -34,7 +35,7 @@
  * themselves; it may hold secrets.
  *
  * --check: re-reads the process list and prints "same" (exit 0) only when that pid is still
- * offered with the same start time and program; otherwise "changed: <reason>" (exit 1). Rule 10
+ * offered with the same start time and program (it does not compare command lines); otherwise "changed: <reason>" (exit 1). Rule 10
  * runs it right before a stop.
  *
  * Exit 0 after listing, 2 when it could not run (no git repository, no `ps`, or Windows). What it
@@ -53,9 +54,13 @@ const json = args.includes("--json");
 const opt = (name) => { const i = args.indexOf(name); return i >= 0 ? args[i + 1] : undefined; };
 const notChecked = [];
 
-// Every command runs in the C locale, so dates and names have one fixed shape.
+// Every command runs with English dates (LC_TIME=C), so start times have one fixed shape, and with
+// UTF-8 text (LC_CTYPE), so folder names with non-English letters are printed as they are, not as
+// escape codes. LC_ALL would override both, so it is removed.
+const ENV = { ...process.env, LC_TIME: "C", LC_CTYPE: process.platform === "darwin" ? "UTF-8" : "C.UTF-8" };
+delete ENV.LC_ALL;
 function run(cmd, argv) {
-  return execFileSync(cmd, argv, { encoding: "utf8", stdio: ["ignore", "pipe", "ignore"], maxBuffer: 64 * 1024 * 1024, env: { ...process.env, LC_ALL: "C", LANG: "C" } });
+  return execFileSync(cmd, argv, { encoding: "utf8", stdio: ["ignore", "pipe", "ignore"], maxBuffer: 64 * 1024 * 1024, env: ENV });
 }
 function fail(msg) {
   console.error(`find-leftovers: ${msg}`);
@@ -110,6 +115,7 @@ const cwds = cwdOut.missing ? new Map() : parseLsofFields(cwdOut.text);
 if (listen.missing) notChecked.push("ports and working folders: `lsof` is not installed (only command lines were checked)");
 else if (!user) notChecked.push("working folders: `id -un` did not run, so processes were not looked up by folder");
 else if (!cwds.size && cwdOut.failed !== undefined) notChecked.push(`working folders: \`lsof\` returned nothing (exit ${cwdOut.failed})`);
+if ([...cwds.values()].flat().some((n) => /\\x[0-9a-f]{2}/i.test(n))) notChecked.push("working folders: some folder names were printed as escape codes, so a folder with non-English letters may not have matched");
 
 // Which processes does the system manage? macOS: launchctl; Linux: a `.service` cgroup.
 let managed = null;

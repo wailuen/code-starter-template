@@ -13,10 +13,10 @@
 
 const path = require("node:path");
 
-// `ps -wwAo pid=,ppid=,uid=,tty=,lstart=,ucomm=` (run with LC_ALL=C) → Map pid →
+// `ps -wwAo pid=,ppid=,uid=,tty=,lstart=,ucomm=` (run with LC_TIME=C) → Map pid →
 // { pid, ppid, uid, tty, started, program }.
-// `lstart` is five words ("Tue  1 Dec 17:30:06 2026"); `ucomm` (which a process cannot rename)
-// is last and may hold spaces. The start time keeps `ps`'s own spacing.
+// `lstart` is five words ("Wed Dec  2 10:29:22 2026"); `ucomm` is last and may hold spaces (a
+// process cannot rename it on macOS; on Linux it can). The start time keeps `ps`'s own spacing.
 function parseSnapshot(text) {
   const out = new Map();
   for (const line of String(text).split("\n")) {
