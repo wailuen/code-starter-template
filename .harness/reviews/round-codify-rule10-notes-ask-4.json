@@ -1,0 +1,13 @@
+{
+  "branch": "docs/codify-rule10-notes-ask",
+  "round": 4,
+  "debug": true,
+  "replan": ".harness/reviews/replan-codify-rule10-notes-ask-4.md",
+  "head": "0bad15ebb6d0f61203d56f00980e4d8a54f7811b",
+  "expected_reviewers": ["correctness-debug", "security-debug"],
+  "reviewers": [
+    {"id": "correctness-debug", "verdict": "NOT_CLEAR", "evidence": ".harness/reviews/codify-rule10-notes-ask-correctness-debug-r4.md"},
+    {"id": "security-debug", "verdict": "NOT_CLEAR", "evidence": ".harness/reviews/codify-rule10-notes-ask-security-debug-r4.md"}
+  ],
+  "root_causes": ["self-detaching-helper-offered", "check-mode-untested-legs", "security-r4-finding-1", "security-r4-finding-2", "security-r4-finding-3"]
+}

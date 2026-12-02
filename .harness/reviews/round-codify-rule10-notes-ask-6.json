@@ -1,0 +1,12 @@
+{
+  "branch": "docs/codify-rule10-notes-ask",
+  "round": 6,
+  "head": "bb670d0b2cc4b99d1313d5672687ab07447572eb",
+  "expected_reviewers": ["correctness-debug", "security-debug"],
+  "reviewers": [
+    {"id": "correctness-debug", "verdict": "NOT_CLEAR", "evidence": ".harness/reviews/codify-rule10-notes-ask-correctness-debug-r6.md"},
+    {"id": "security-debug", "verdict": "NOT_CLEAR", "evidence": ".harness/reviews/codify-rule10-notes-ask-security-debug-r6.md"}
+  ],
+  "root_causes": ["lsof-name-escapes-unmatched", "security-r6-finding-1"],
+  "escalation_accepts": {"acceptor": "wailuen", "record": ".harness/reviews/accept-codify-rule10-notes-ask-6.md"}
+}

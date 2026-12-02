@@ -1,0 +1,12 @@
+{
+  "branch": "docs/codify-rule10-notes-ask",
+  "round": 5,
+  "head": "388b2fa27e4fff850309a45e093d43f923e85dba",
+  "expected_reviewers": ["correctness-debug", "security-debug"],
+  "reviewers": [
+    {"id": "correctness-debug", "verdict": "NOT_CLEAR", "evidence": ".harness/reviews/codify-rule10-notes-ask-correctness-debug-r5.md"},
+    {"id": "security-debug", "verdict": "NOT_CLEAR", "evidence": ".harness/reviews/codify-rule10-notes-ask-security-debug-r5.md"}
+  ],
+  "root_causes": ["c-locale-hides-non-ascii-paths", "tree-top-command-leg-untested", "security-r5-finding-1"],
+  "escalation_accepts": {"acceptor": "wailuen", "record": ".harness/reviews/accept-codify-rule10-notes-ask-5.md"}
+}

@@ -1,0 +1,11 @@
+{
+  "branch": "docs/codify-rule10-notes-ask",
+  "round": 3,
+  "head": "e70e27b250154e7424dace0b0f689266cadb94c0",
+  "expected_reviewers": ["correctness", "security"],
+  "reviewers": [
+    {"id": "correctness", "verdict": "NOT_CLEAR", "evidence": ".harness/reviews/codify-rule10-notes-ask-correctness-r3.md"},
+    {"id": "security", "verdict": "NOT_CLEAR", "evidence": ".harness/reviews/codify-rule10-notes-ask-security-r3.md"}
+  ],
+  "root_causes": ["process-kind-classification", "security-r3-finding-1", "security-r3-finding-2"]
+}

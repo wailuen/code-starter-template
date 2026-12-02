@@ -1,0 +1,11 @@
+{
+  "branch": "docs/codify-rule10-notes-ask",
+  "round": 1,
+  "head": "7f498e6024ba3cb9fa366eaad2b37e8c2a727612",
+  "expected_reviewers": ["correctness", "security"],
+  "reviewers": [
+    {"id": "correctness", "verdict": "NOT_CLEAR", "evidence": ".harness/reviews/codify-rule10-notes-ask-correctness-r1.md"},
+    {"id": "security", "verdict": "NOT_CLEAR", "evidence": ".harness/reviews/codify-rule10-notes-ask-security-r1.md"}
+  ],
+  "root_causes": ["scrub-secret-names", "claude-skip-test-vacuous", "tutorial-wrapup-stale", "security-finding-1", "security-finding-2", "security-finding-3", "security-finding-4"]
+}

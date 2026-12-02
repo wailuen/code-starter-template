@@ -1,0 +1,11 @@
+{
+  "branch": "docs/codify-rule10-notes-ask",
+  "round": 2,
+  "head": "26d1c204395be28b3d02c1f67b1f0ff77ccc8b20",
+  "expected_reviewers": ["correctness", "security"],
+  "reviewers": [
+    {"id": "correctness", "verdict": "NOT_CLEAR", "evidence": ".harness/reviews/codify-rule10-notes-ask-correctness-r2.md"},
+    {"id": "security", "verdict": "NOT_CLEAR", "evidence": ".harness/reviews/codify-rule10-notes-ask-security-r2.md"}
+  ],
+  "root_causes": ["container-check-silent-skip", "process-kind-classification", "security-r2-finding-1", "security-r2-finding-2"]
+}
